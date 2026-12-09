@@ -240,15 +240,34 @@ export default function StudentRegistration() {
     message: string;
   } | null>(null);
   const [registrationClosed, setRegistrationClosed] = useState(false);
+  // Testing switch: /student/register?forceOpen=1 opens the form outside the registration dates,
+  // but only in a browser where an admin is logged in. Everyone else still sees the normal page.
+  const [forceOpen, setForceOpen] = useState(false);
+  // Nothing is shown until the page has decided between the form and the "not open" screen,
+  // so the form never flashes for visitors when registration is closed.
+  const [decided, setDecided] = useState(false);
 
   const router = useRouter();
   
   // Check if registration is already closed on mount
   useEffect(() => {
-    const now = new Date().getTime();
-    if (registrationStatus(new Date(now)) !== "open") {
-      setRegistrationClosed(true);
+    if (registrationStatus(new Date()) === "open") {
+      setDecided(true);
+      return;
     }
+    if (new URLSearchParams(window.location.search).get("forceOpen") !== "1") {
+      setRegistrationClosed(true);
+      setDecided(true);
+      return;
+    }
+    fetch("/api/admin/auth/verify")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.success && d.authenticated) setForceOpen(true);
+        else setRegistrationClosed(true);
+      })
+      .catch(() => setRegistrationClosed(true))
+      .finally(() => setDecided(true));
   }, []);
 
   // Handler for when countdown expires
@@ -706,6 +725,10 @@ export default function StudentRegistration() {
     }
   };
 
+  if (!decided) {
+    return <div className="min-h-screen islamic-pattern" aria-busy="true" />;
+  }
+
   // Show registration closed screen if deadline has passed
   if (registrationClosed) {
     return <RegistrationClosed />;
@@ -793,9 +816,14 @@ export default function StudentRegistration() {
                 <div className="bg-[#D4AF37]/20 border border-[#D4AF37]/50 text-[#D4AF37] px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-semibold">Age: 10-16 Years</div>
                 <div className="bg-[#F2D27A]/15 border border-[#F2D27A]/50 text-[#F2D27A] px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-semibold">Registration: {registrationLabel()}</div>
               </div>
+              {forceOpen && (
+                <div className="mx-auto mb-4 max-w-xl rounded-xl border-2 border-amber-400 bg-amber-400/15 px-4 py-3 text-sm font-semibold text-amber-200">
+                  Test mode: registration is forced open because you are logged in as an admin. Registrations made here are real records; delete test entries afterwards.
+                </div>
+              )}
 
               {/* Countdown Timer */}
-              {!DEMO_MODE && (
+              {!DEMO_MODE && !forceOpen && (
               <div className="mb-6 sm:mb-8">
                 <CountdownTimer deadline={REGISTRATION_DEADLINE} onExpire={handleCountdownExpire} />
               </div>
