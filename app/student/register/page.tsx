@@ -34,7 +34,19 @@ const registrationSchema = z.object({
 type RegistrationFormData = z.infer<typeof registrationSchema>;
 
 // Countdown timer component
-function CountdownTimer({ deadline, onExpire }: { deadline: Date; onExpire: () => void }) {
+function CountdownTimer({
+  deadline,
+  onExpire,
+  title = "Registration Closes In",
+  subtitle = "Hurry! Don't miss your chance to participate",
+  footer = `Deadline: ${SEASON.registrationDeadlineLabel}`,
+}: {
+  deadline: Date;
+  onExpire: () => void;
+  title?: string;
+  subtitle?: string;
+  footer?: string;
+}) {
   const [timeLeft, setTimeLeft] = useState({
     days: 0,
     hours: 0,
@@ -105,9 +117,9 @@ function CountdownTimer({ deadline, onExpire }: { deadline: Date; onExpire: () =
       <div className="text-center mb-4 sm:mb-6">
         <div className="inline-flex items-center gap-2 mb-2 sm:mb-3">
           <span className="text-xl sm:text-2xl">⏰</span>
-          <h3 className="text-lg sm:text-xl md:text-2xl font-bold text-[#FFFFFF]">Registration Closes In</h3>
+          <h3 className="text-lg sm:text-xl md:text-2xl font-bold text-[#FFFFFF]">{title}</h3>
         </div>
-        <p className="text-xs sm:text-sm text-[#F3E2C7]/80">Hurry! Don&apos;t miss your chance to participate</p>
+        <p className="text-xs sm:text-sm text-[#F3E2C7]/80">{subtitle}</p>
       </div>
       
       <div className="flex items-center justify-center gap-2 sm:gap-3 md:gap-4">
@@ -122,7 +134,7 @@ function CountdownTimer({ deadline, onExpire }: { deadline: Date; onExpire: () =
 
       <div className="mt-4 sm:mt-6 text-center">
         <p className="text-xs sm:text-sm text-[#D4AF37] font-medium">
-          Deadline: {SEASON.registrationDeadlineLabel}
+          {footer}
         </p>
       </div>
     </div>
@@ -133,6 +145,10 @@ function CountdownTimer({ deadline, onExpire }: { deadline: Date; onExpire: () =
 function RegistrationClosed() {
   const upcoming = registrationStatus() === "upcoming";
   const router = useRouter();
+  // When the opening countdown reaches zero, reload so the registration form appears.
+  const handleOpen = useCallback(() => {
+    window.location.reload();
+  }, []);
   
   return (
     <div className="min-h-screen islamic-pattern relative overflow-hidden flex flex-col">
@@ -150,6 +166,17 @@ function RegistrationClosed() {
                   ? `Registration for ${SEASON.name} opens on ${SEASON.registrationStartLabel}. The grand finale is on ${SEASON.finaleDate} at ${SEASON.venue}.`
                   : `The registration period for ${SEASON.name} has ended.`}
               </p>
+              {upcoming && !DEMO_MODE && (
+                <div className="mb-6 text-left">
+                  <CountdownTimer
+                    deadline={SEASON.registrationStart}
+                    onExpire={handleOpen}
+                    title="Registration Opens In"
+                    subtitle="The registration form will appear here automatically"
+                    footer={`Opens: ${SEASON.registrationStartLabel} at 12:00 AM IST`}
+                  />
+                </div>
+              )}
               <p className="text-sm sm:text-base text-[#F3E2C7]/80 mb-6">
                 {upcoming ? `Follow us on Instagram @${SEASON.instagram} for updates.` : "Thank you for your interest. Stay tuned for future competitions!"}
               </p>
