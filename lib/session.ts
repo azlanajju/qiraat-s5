@@ -4,7 +4,7 @@
 
 export const ADMIN_COOKIE = "admin_session";
 export const JUDGE_COOKIE = "judge_session";
-export const SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
+export const SESSION_MAX_AGE = 60 * 60 * 24 * 62; // 62 days (~2 months)
 
 /** Headers set by proxy.ts after it has checked the cookie. Never trust them from the browser. */
 export const SESSION_ROLE_HEADER = "x-session-role";
