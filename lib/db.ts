@@ -21,6 +21,21 @@ export function getPool(): mysql.Pool {
   return pool;
 }
 
+/** Page visit counter (landing and registration pages). Safe to call repeatedly. */
+export async function ensurePageVisitsTable(conn: Pick<mysql.Pool, "execute"> = getPool()): Promise<void> {
+  await conn.execute(`
+    CREATE TABLE IF NOT EXISTS page_visits (
+      id BIGINT AUTO_INCREMENT PRIMARY KEY,
+      page VARCHAR(32) NOT NULL,
+      visitor_id CHAR(36) NOT NULL,
+      visit_date DATE NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_page_date (page, visit_date),
+      INDEX idx_page_visitor (page, visitor_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  `);
+}
+
 // Initialize database schema
 export async function initializeDatabase(): Promise<void> {
   // First, create database if it doesn't exist (connect without database)
@@ -226,6 +241,9 @@ export async function initializeDatabase(): Promise<void> {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
     console.log("Activity logs table created or already exists");
+
+    await ensurePageVisitsTable(connection);
+    console.log("Page visits table created or already exists");
 
     console.log("Database schema initialized successfully");
   } catch (error) {

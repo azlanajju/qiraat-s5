@@ -2,6 +2,7 @@
 
 import AdminHeader from "@/components/admin/AdminHeader";
 import AdminSidebar from "@/components/admin/AdminSidebar";
+import VisitorStats from "@/components/admin/VisitorStats";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -248,6 +249,8 @@ export default function AdminDashboard() {
             </CardContent>
           </Card>
         </div>
+
+        <VisitorStats />
 
         {/* Charts Row - Modern Styling */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-10">

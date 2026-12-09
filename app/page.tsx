@@ -1,5 +1,6 @@
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
+import PageVisitTracker from "@/components/PageVisitTracker";
 import Countdown from "@/components/poster/Countdown";
 import GoldArch from "@/components/poster/GoldArch";
 import PosterBackground from "@/components/poster/PosterBackground";
@@ -90,6 +91,7 @@ export default function Home() {
     <div className="min-h-screen islamic-pattern relative overflow-hidden">
       <PosterBackground />
       <Header />
+      <PageVisitTracker page="home" />
 
       {/* Hanging lanterns */}
       <div aria-hidden className="pointer-events-none absolute top-0 left-1 xl:left-[2%] z-20 w-[40px] sm:w-[56px] xl:w-[80px]">
@@ -170,8 +172,8 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ===== Countdown ===== */}
-        {!DEMO_MODE && (
+        {/* ===== Countdown: only shown once registration has closed (page re-renders every 60 s) ===== */}
+        {!DEMO_MODE && status === "closed" && (
         <section className="container mx-auto px-4 sm:px-6 lg:px-8 pt-20 sm:pt-28">
           <div className="max-w-3xl mx-auto text-center">
             <p className="font-poster-sans text-xs sm:text-sm font-semibold uppercase tracking-[0.25em] text-[var(--poster-gold)]">Grand Finale Countdown</p>

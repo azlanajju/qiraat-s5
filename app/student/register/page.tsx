@@ -4,6 +4,7 @@ import FileUpload from "@/components/FileUpload";
 import { DEMO_MODE, isValidDob, registrationLabel, registrationStatus, SEASON } from "@/lib/season";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
+import { usePageVisit } from "@/components/PageVisitTracker";
 import SuccessPopup from "@/components/SuccessPopup";
 import { Button } from "@/components/ui/button";
 import UploadProgressOverlay from "@/components/UploadProgressOverlay";
@@ -213,6 +214,7 @@ function RegistrationClosed() {
 }
 
 export default function StudentRegistration() {
+  usePageVisit("register");
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [idCardFile, setIdCardFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
