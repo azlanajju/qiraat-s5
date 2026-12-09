@@ -50,7 +50,10 @@ rsync -avz --exclude node_modules --exclude .next --exclude .env.local \
 ```
 (Download the key from Lightsail → Account → SSH keys.)
 
-**Option B – GitHub:** push the project to a private repo, then on the server `git clone <repo> /home/ubuntu/qiraat-s5`.
+**Option B – GitHub (public repo, no login needed on the server):**
+```bash
+git clone https://github.com/azlanajju/qiraat-s5.git /home/ubuntu/qiraat-s5
+```
 
 ## 5. Settings file on the server
 ```bash
@@ -150,7 +153,7 @@ Video links are plain CloudFront links (no expiry). **ID cards never go through 
    - Restrict viewer access: **No**.
    - Cache policy: CachingOptimized. WAF: do not enable. Price class: "North America, Europe, Asia, Middle East, and Africa".
    - Create. Note the **domain** (`dxxxx.cloudfront.net`) and the **distribution ID** (`E1ABC...`).
-2. **S3 → amzn-s3-qiraat-bucket → Permissions → Bucket policy → Edit.** Use this (only the video folders, not `student-id-cards/`). Replace `E1ABC...` with your distribution ID:
+2. **S3 → amzn-s3-qiraat-bucket → Permissions → Bucket policy → Edit.** Use this (only the video folders, not `student-id-cards/`). Replace `YOUR_AWS_ACCOUNT_ID` (top-right menu in the AWS console) and `E1ABC...` (your distribution ID):
    ```json
    {
      "Version": "2012-10-17",
@@ -165,7 +168,7 @@ Video links are plain CloudFront links (no expiry). **ID cards never go through 
            "arn:aws:s3:::amzn-s3-qiraat-bucket/hls/*"
          ],
          "Condition": {
-           "StringEquals": { "AWS:SourceArn": "arn:aws:cloudfront::597595166648:distribution/E1ABC..." }
+           "StringEquals": { "AWS:SourceArn": "arn:aws:cloudfront::YOUR_AWS_ACCOUNT_ID:distribution/E1ABC..." }
          }
        }
      ]
@@ -183,8 +186,8 @@ To switch CloudFront off: set `USE_CLOUDFRONT=false` (or remove `CLOUDFRONT_DOMA
 
 ## Updating later
 ```bash
-# copy new code (step 4), then on the server:
-cd /home/ubuntu/qiraat-s5 && npm ci && npm run build && pm2 restart qiraat-s5
+# push from the Mac, then on the server:
+cd /home/ubuntu/qiraat-s5 && git pull && npm ci && npm run build && pm2 restart qiraat-s5
 # adds any new tables/columns (safe to run every time; existing data is kept)
 curl -s -X POST http://127.0.0.1:3000/api/db/init
 ```
