@@ -18,8 +18,8 @@ export default function AdminHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-gray-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/60">
-      <div className="flex h-16 items-center justify-between px-3 sm:px-6">
+    <header className="sticky top-0 z-40 w-full border-b border-gray-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/60">
+      <div className="flex h-16 items-center justify-between pl-16 pr-3 sm:pr-6 lg:pl-6">
         {/* Logo */}
         <div className="flex items-center gap-2 sm:gap-3">
           <Image 

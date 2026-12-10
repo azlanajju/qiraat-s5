@@ -64,7 +64,7 @@ export default function AdminSidebar() {
       {/* Mobile menu button */}
       <button
         onClick={() => setIsMobileOpen(!isMobileOpen)}
-        className="fixed top-3 left-3 z-50 lg:hidden p-2 rounded-lg bg-white border border-gray-200 shadow-md"
+        className="fixed top-3 left-3 z-[48] lg:hidden p-2 rounded-lg bg-white border border-gray-200 shadow-md"
         aria-label="Toggle menu"
       >
         {isMobileOpen ? (
@@ -77,7 +77,7 @@ export default function AdminSidebar() {
       {/* Overlay for mobile */}
       {isMobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          className="fixed inset-0 z-[45] bg-black/50 lg:hidden"
           onClick={() => setIsMobileOpen(false)}
         />
       )}
@@ -85,14 +85,14 @@ export default function AdminSidebar() {
       {/* Sidebar */}
       <aside
         className={cn(
-          "fixed left-0 top-0 z-40 h-screen w-64 border-r border-gray-200 bg-white transition-transform",
+          "fixed left-0 top-0 z-[46] h-screen w-64 border-r border-gray-200 bg-white transition-transform",
           "lg:translate-x-0",
           isMobileOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
       <div className="flex h-full flex-col">
         {/* Sidebar Header */}
-        <div className="flex h-16 items-center border-b border-gray-200 px-6">
+        <div className="flex h-16 items-center border-b border-gray-200 pl-16 pr-6 lg:pl-6">
           <h2 className="text-lg font-semibold text-gray-900">Admin Panel</h2>
         </div>
 
