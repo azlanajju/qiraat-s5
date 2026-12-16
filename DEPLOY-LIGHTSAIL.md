@@ -147,13 +147,14 @@ Videos then stream from the nearest AWS edge (faster, and the first 1 TB/month i
 Video links are plain CloudFront links (no expiry). **ID cards never go through CloudFront**: they always use 1-hour signed S3 links, and the bucket policy below stops CloudFront from reading them at all.
 
 1. **CloudFront → Distributions → Create distribution**
-   - Origin domain: `amzn-s3-qiraat-bucket.s3.us-east-1.amazonaws.com`
-   - Origin access: **Origin access control settings (recommended)** → **Create new OAC** → save.
-   - Viewer protocol policy: Redirect HTTP to HTTPS. Allowed methods: GET, HEAD.
-   - Restrict viewer access: **No**.
-   - Cache policy: CachingOptimized. WAF: do not enable. Price class: "North America, Europe, Asia, Middle East, and Africa".
+   - If it asks for a plan: **Pay as you go** (1 TB/month free; the Free plan's allowance is only 100 GB/month).
+   - Name: `qiraat-s5-videos`. Type: **Single website or app**. Leave the domain empty.
+   - Origin type **Amazon S3** → Browse S3 → `amzn-s3-qiraat-bucket`. Leave the origin path empty.
+   - Settings: **Use recommended origin settings** (this sets up Origin Access Control and caching).
+   - Security protections (WAF): do not enable (it costs extra on pay as you go).
    - Create. Note the **domain** (`dxxxx.cloudfront.net`) and the **distribution ID** (`E1ABC...`).
-2. **S3 → amzn-s3-qiraat-bucket → Permissions → Bucket policy → Edit.** Use this (only the video folders, not `student-id-cards/`). Replace `YOUR_AWS_ACCOUNT_ID` (top-right menu in the AWS console) and `E1ABC...` (your distribution ID):
+   - **Do step 2 straight away.** AWS adds a bucket policy by itself that lets CloudFront read the whole bucket, ID cards included.
+2. **S3 → amzn-s3-qiraat-bucket → Permissions → Bucket policy → Edit.** Replace the statement AWS added with this one (only the video folders, not `student-id-cards/`); keep any unrelated statements. Replace `YOUR_AWS_ACCOUNT_ID` (top-right menu in the AWS console) and `E1ABC...` (your distribution ID):
    ```json
    {
      "Version": "2012-10-17",
@@ -175,12 +176,12 @@ Video links are plain CloudFront links (no expiry). **ID cards never go through 
    }
    ```
    Do **not** use CloudFront's "Copy policy" as is: it allows the whole bucket, including ID cards. Keep "Block all public access" on.
-3. Add to `.env.local` (only this line; no key pair needed):
+3. On the server, add to the env file the app uses (`.env.local`, or `.env` if there is no `.env.local`). Only this line; no key pair needed:
    ```
    CLOUDFRONT_DOMAIN=dxxxx.cloudfront.net
    ```
    Then `pm2 restart qiraat-s5`.
-4. Test (after the distribution shows "Deployed", ~5–10 min): open a video in the judge portal; its address should start with `https://dxxxx.cloudfront.net/students/...` and play. An ID card should still open from `...s3.amazonaws.com/...` with a long signed address.
+4. Test (after the distribution shows "Deployed", ~5–10 min): open a video in the judge portal; its address should start with `https://dxxxx.cloudfront.net/students/...` and play. Then check `https://dxxxx.cloudfront.net/student-id-cards/<a real file>` gives **AccessDenied**. An ID card in the admin panel should still open from `...s3.amazonaws.com/...` with a long signed address.
 
 To switch CloudFront off: set `USE_CLOUDFRONT=false` (or remove `CLOUDFRONT_DOMAIN`) and restart. Links go back to signed S3 URLs.
 
