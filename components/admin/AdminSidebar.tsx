@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { 
+  Copy,
   ScrollText,
   LayoutDashboard, 
   Users, 
@@ -34,6 +35,12 @@ const menuItems = [
     href: "/admin/submissions",
     icon: Video,
     description: "Review video submissions",
+  },
+  {
+    title: "Duplicates",
+    href: "/admin/duplicates",
+    icon: Copy,
+    description: "Find and remove repeats",
   },
   {
     title: "Judges",
@@ -97,7 +104,7 @@ export default function AdminSidebar() {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 space-y-1 px-3 py-4">
+        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
           {menuItems.map((item) => {
             const Icon = item.icon;
             const isActive = pathname === item.href || (item.href !== "/admin" && pathname?.startsWith(item.href));

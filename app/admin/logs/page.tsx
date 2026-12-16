@@ -34,6 +34,9 @@ const ACTION_LABELS: Record<string, string> = {
   "judge.delete": "Judge deleted",
   "student.register": "Student registered",
   "student.status_change": "Student status changed",
+  "student.delete": "Registration deleted",
+  "video.delete": "Video deleted",
+  "delete.pin_failed": "Delete blocked: wrong PIN",
   "video.upload": "Video uploaded by student",
   "video.upload_by_admin": "Video uploaded by admin",
   "score.submit": "Score submitted",
@@ -45,10 +48,11 @@ const ACTION_FILTERS = [
   { value: "admin.login", label: "Logins & failed logins (admin)" },
   { value: "judge.login", label: "Logins & failed logins (judge)" },
   { value: "student.register", label: "Registrations" },
-  { value: "video", label: "Video uploads" },
+  { value: "video", label: "Videos (uploads and deletes)" },
   { value: "score", label: "Scores" },
   { value: "judge.", label: "Judge accounts" },
   { value: "student.status", label: "Student status changes" },
+  { value: "student.delete", label: "Deleted registrations" },
 ];
 
 const ACTOR_STYLES: Record<string, string> = {
@@ -88,6 +92,9 @@ function detailsText(row: LogRow): string {
       return `Changed: ${Array.isArray(o.changed) ? o.changed.join(", ") : ""}`;
     case "judge.delete":
       return `${o.fullName ?? ""} (${o.username ?? ""})`;
+    case "student.delete":
+    case "video.delete":
+      return `${o.studentName ?? ""} (${formatStudentId(Number(o.studentId))}) · videos: ${o.videoCount} · scores: ${o.scoreCount}`;
     case "video.upload":
     case "video.upload_by_admin":
       return o.submissionId ? `Submission #${o.submissionId}` : "";
