@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { 
   Copy,
+  Landmark,
   MessageCircle,
   ScrollText,
   LayoutDashboard, 
@@ -60,6 +61,12 @@ const menuItems = [
     href: "/admin/whatsapp",
     icon: MessageCircle,
     description: "Send announcements",
+  },
+  {
+    title: "Institutions",
+    href: "/admin/institutions",
+    icon: Landmark,
+    description: "Schools and madrasas to invite",
   },
   {
     title: "Logs",
