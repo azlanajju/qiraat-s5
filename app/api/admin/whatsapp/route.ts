@@ -1,19 +1,22 @@
-// Everything the WhatsApp page shows apart from the log (admin login enforced by proxy.ts).
-import { ensureWhatsappTables, getAudience, getJob, getTemplate, getVideo, isConfigured, settleInterrupted } from "@/lib/whatsapp";
-import { NextResponse } from "next/server";
+// Everything the WhatsApp page shows for one message (?message=video|poster), apart from the log (admin login enforced by proxy.ts).
+import { ensureWhatsappTables, getAudience, getJob, getTemplate, getMedia, isConfigured, settleInterrupted } from "@/lib/whatsapp";
+import { isMessageKey } from "@/lib/whatsapp-messages";
+import { NextRequest, NextResponse } from "next/server";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const key = request.nextUrl.searchParams.get("message") ?? "video";
+  if (!isMessageKey(key)) return NextResponse.json({ success: false, error: "Unknown message" }, { status: 400 });
   try {
     await ensureWhatsappTables();
     await settleInterrupted();
-    const { counts, waiting } = await getAudience();
-    const video = await getVideo();
+    const { counts, waiting } = await getAudience(key);
+    const media = await getMedia(key);
     let template = null;
     let problem: string | null = null;
     if (!isConfigured()) problem = "WhatsApp is not set up on this server: the WHATSAPP_CLOUD_ settings are missing from its env file.";
     else {
       try {
-        const t = await getTemplate();
+        const t = await getTemplate(key);
         const part = (type: string) => t.components.find((c) => c.type === type);
         template = { name: t.name, status: t.status, body: part("BODY")?.text ?? "", footer: part("FOOTER")?.text ?? "", button: part("BUTTONS")?.buttons?.[0] ?? null };
         if (t.status !== "APPROVED") problem = `WhatsApp has not approved this template (status: ${t.status}).`;
@@ -23,11 +26,12 @@ export async function GET() {
     }
     return NextResponse.json({
       success: true,
+      message: key,
       problem,
       template,
       counts: { ...counts, waiting: waiting.length },
       job: getJob(),
-      video: video?.file_name ? { fileName: video.file_name, uploadedAt: video.uploaded_at, expired: video.expired } : null,
+      media: media?.file_name ? { fileName: media.file_name, expired: media.expired } : null,
     });
   } catch (error) {
     console.error("WhatsApp status error:", error);

@@ -2,9 +2,10 @@
 import { getPool } from "@/lib/db";
 import { IST_TIME_ZONE, istToday } from "@/lib/date-utils";
 import { ensureWhatsappTables } from "@/lib/whatsapp";
+import { isMessageKey, MESSAGES } from "@/lib/whatsapp-messages";
 import { NextRequest, NextResponse } from "next/server";
 
-const COLUMNS = ["created_at", "kind", "name", "phone", "status", "error_code", "error_message", "sent_by", "wa_message_id"] as const;
+const COLUMNS = ["created_at", "template", "kind", "name", "phone", "status", "error_code", "error_message", "sent_by", "wa_message_id"] as const;
 
 function csvCell(v: unknown): string {
   let s = v == null ? "" : v instanceof Date ? v.toLocaleString("sv-SE", { timeZone: IST_TIME_ZONE }) : String(v);
@@ -27,6 +28,11 @@ export async function GET(request: NextRequest) {
     if (kind === "campaign" || kind === "custom") {
       where.push("kind = ?");
       params.push(kind);
+    }
+    const message = sp.get("message");
+    if (isMessageKey(message)) {
+      where.push("template = ?");
+      params.push(MESSAGES[message].templateName);
     }
     const search = sp.get("search")?.trim();
     if (search) {
