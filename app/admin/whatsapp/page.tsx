@@ -8,7 +8,7 @@ import { formatIstDateTime } from "@/lib/date-utils";
 import { parsePhoneList } from "@/lib/phone";
 import type { SendJob } from "@/lib/whatsapp";
 import { MESSAGES, messageLabel, type MessageKey } from "@/lib/whatsapp-messages";
-import { Download, Image as ImageIcon, MessageCircle, RefreshCw, Send, Square, Upload, Video } from "lucide-react";
+import { AlertTriangle, Download, Image as ImageIcon, MessageCircle, RefreshCw, Send, Square, Upload, Video } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -110,8 +110,44 @@ function SendDialog({ request, onClose, onStarted }: { request: SendRequest; onC
   );
 }
 
+/** Shown every time the page is opened. */
+function CautionDialog({ onAccept, onLeave }: { onAccept: () => void; onLeave: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/60 p-4">
+      <div role="alertdialog" aria-modal="true" aria-labelledby="caution-title" aria-describedby="caution-text" className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+        <h2 id="caution-title" className="flex items-center gap-2 text-lg font-semibold text-gray-900">
+          <AlertTriangle className="h-6 w-6 shrink-0 text-amber-600" /> Caution: sending costs money
+        </h2>
+        <div id="caution-text" className="mt-3 text-sm text-gray-700">
+          <p>This page sends real WhatsApp messages to real people.</p>
+          <ul className="mt-3 list-disc space-y-2 pl-5">
+            <li>
+              <strong>Meta charges the Trust for messages.</strong> Sending to the whole list can mean thousands of charges.
+            </li>
+            <li>
+              <strong>Messages can&apos;t be taken back</strong> once they are sent.
+            </li>
+            <li>Sending both the video and the poster to the same person counts as two messages.</li>
+            <li>If many people block or report the number, WhatsApp can limit or stop it.</li>
+            <li>Send to your own phone first, and check the message and the number of people before you enter the PIN.</li>
+          </ul>
+        </div>
+        <div className="mt-6 flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onLeave}>
+            Go back
+          </Button>
+          <Button type="button" autoFocus onClick={onAccept} className={primaryCls}>
+            I understand, continue
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function AdminWhatsapp() {
   const router = useRouter();
+  const [cautionAccepted, setCautionAccepted] = useState(false); // not remembered, so it asks on every visit
   const [message, setMessage] = useState<MessageKey>("video");
   const [loaded, setStatus] = useState<Status | null>(null);
   const [error, setError] = useState("");
@@ -534,6 +570,7 @@ export default function AdminWhatsapp() {
         </div>
       </div>
 
+      {!cautionAccepted && <CautionDialog onAccept={() => setCautionAccepted(true)} onLeave={() => router.push("/admin")} />}
       {request && (
         <SendDialog
           request={request}
