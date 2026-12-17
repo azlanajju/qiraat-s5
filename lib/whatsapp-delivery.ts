@@ -74,7 +74,7 @@ export async function deliveryState(): Promise<"on" | "off" | "no-secret" | null
   try {
     const data = await (await fetch(api(`${WABA_ID}/subscribed_apps`), { headers: auth(), cache: "no-store", signal: AbortSignal.timeout(20_000) })).json();
     if (!Array.isArray(data.data)) return null;
-    const on = data.data.some((a: any) => a.whatsapp_business_api_data?.id === APP_ID);
+    const on = data.data.some((a: any) => a.whatsapp_business_api_data?.id === APP_ID && String(a.override_callback_uri ?? "").endsWith(WEBHOOK_PATH));
     store.whatsappDelivery = { at: Date.now(), on };
     return on ? "on" : "off";
   } catch {
@@ -82,28 +82,29 @@ export async function deliveryState(): Promise<"on" | "off" | "no-secret" | null
   }
 }
 
-/** Gives Meta our webhook address (Meta checks it straight away), then asks for this account's updates. Safe to repeat. */
+/**
+ * Asks Meta to send this WhatsApp account's updates to us (Meta checks our address straight away). Safe to repeat.
+ * The Meta app is shared with another site (Kampusflow), so the app's own webhook address must never be changed:
+ * we only set an override for our own account.
+ */
 export async function turnOnDelivery(siteUrl: string): Promise<void> {
   const key = secret();
   if (!key) throw new Error("Add WHATSAPP_APP_SECRET to the server's env file and restart first.");
-  const callback = siteUrl + WEBHOOK_PATH;
-  const appAuth = { Authorization: `Bearer ${APP_ID}|${key}` };
   const call = async (path: string, init: RequestInit) => {
     const data = await (await fetch(api(path), { ...init, cache: "no-store", signal: AbortSignal.timeout(30_000) })).json();
     if (data.error) throw new Error(`Meta said: ${data.error.error_user_msg || data.error.message}`);
     return data;
   };
 
-  const current = await call(`${APP_ID}/subscriptions`, { headers: appAuth });
+  // Read only. It also proves that the secret belongs to this app; with a wrong one every update would be refused.
+  const current = await call(`${APP_ID}/subscriptions`, { headers: { Authorization: `Bearer ${APP_ID}|${key}` } });
   const existing = (current.data ?? []).find((d: any) => d.object === "whatsapp_business_account");
-  if (existing?.callback_url && existing.callback_url !== callback) throw new Error(`This Meta app already sends its updates to ${new URL(existing.callback_url).host}. Nothing was changed.`);
+  if (!existing?.fields?.some((f: any) => f.name === "messages")) throw new Error('The Meta app is not subscribed to WhatsApp "messages" updates. Nothing was changed.');
 
-  const fields = new Set<string>(["messages", ...(existing?.fields ?? []).map((f: any) => f.name)]);
-  await call(`${APP_ID}/subscriptions`, {
+  await call(`${WABA_ID}/subscribed_apps`, {
     method: "POST",
-    headers: appAuth,
-    body: new URLSearchParams({ object: "whatsapp_business_account", callback_url: callback, verify_token: verifyToken(key), fields: [...fields].join(",") }),
+    headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify({ override_callback_uri: siteUrl + WEBHOOK_PATH, verify_token: verifyToken(key) }),
   });
-  await call(`${WABA_ID}/subscribed_apps`, { method: "POST", headers: auth() });
   store.whatsappDelivery = undefined;
 }
