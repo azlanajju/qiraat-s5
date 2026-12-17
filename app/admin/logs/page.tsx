@@ -42,6 +42,7 @@ const ACTION_LABELS: Record<string, string> = {
   "whatsapp.pin_failed": "WhatsApp send blocked: wrong PIN",
   "whatsapp.contacts_import": "WhatsApp contacts added",
   "whatsapp.video": "WhatsApp video or poster changed",
+  "whatsapp.delivery": "WhatsApp delivery updates turned on",
   "video.upload": "Video uploaded by student",
   "video.upload_by_admin": "Video uploaded by admin",
   "score.submit": "Score submitted",

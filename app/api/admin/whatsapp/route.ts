@@ -1,5 +1,6 @@
 // Everything the WhatsApp page shows for one message (?message=video|poster), apart from the log (admin login enforced by proxy.ts).
 import { ensureWhatsappTables, getAudience, getJob, getTemplate, getMedia, isConfigured, settleInterrupted } from "@/lib/whatsapp";
+import { deliveryState } from "@/lib/whatsapp-delivery";
 import { isMessageKey } from "@/lib/whatsapp-messages";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -27,6 +28,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       message: key,
+      delivery: isConfigured() ? await deliveryState() : null,
       problem,
       template,
       counts: { ...counts, waiting: waiting.length },

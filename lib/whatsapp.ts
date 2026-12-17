@@ -1,5 +1,5 @@
 // WhatsApp announcements: sends an approved template (video or poster, with a "Register Now" button) and logs every message.
-// "accepted" means WhatsApp took the message. It does not prove that it was delivered or read.
+// "accepted" means WhatsApp took the message. Delivery is reported later (lib/whatsapp-delivery.ts).
 import { logActivity } from "@/lib/activity-log";
 import { getPool } from "@/lib/db";
 import { normalisePhone } from "@/lib/phone";
@@ -52,12 +52,12 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export const isConfigured = () => !!(process.env.WHATSAPP_CLOUD_PHONE_NUMBER_ID && process.env.WHATSAPP_CLOUD_ACCESS_TOKEN);
 
-function api(path: string): string {
+export function api(path: string): string {
   // A mock server may be used for testing, but only on this machine, so the token cannot be sent elsewhere.
   const mock = process.env.WHATSAPP_MOCK_PORT;
   return `${mock ? `http://127.0.0.1:${Number(mock)}` : "https://graph.facebook.com"}/${process.env.WHATSAPP_CLOUD_API_VERSION || "v25.0"}/${path}`;
 }
-const auth = () => ({ Authorization: `Bearer ${process.env.WHATSAPP_CLOUD_ACCESS_TOKEN}` });
+export const auth = () => ({ Authorization: `Bearer ${process.env.WHATSAPP_CLOUD_ACCESS_TOKEN}` });
 
 let tablesReady: Promise<void> | null = null;
 export function ensureWhatsappTables(): Promise<void> {
@@ -87,6 +87,18 @@ export function ensureWhatsappTables(): Promise<void> {
         INDEX idx_phone (phone),
         INDEX idx_status (status)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    // What Meta reports afterwards. Added later, so older databases get the columns here.
+    await pool
+      .query(
+        `ALTER TABLE whatsapp_messages
+          ADD COLUMN delivery ENUM('sent', 'failed', 'delivered', 'read') NULL,
+          ADD COLUMN delivered_at TIMESTAMP NULL,
+          ADD COLUMN read_at TIMESTAMP NULL,
+          ADD INDEX idx_wa_message_id (wa_message_id)`
+      )
+      .catch((e) => {
+        if (e.code !== "ER_DUP_FIELDNAME") throw e;
+      });
     // One row per message (MESSAGES[..].mediaRow): the file on WhatsApp that goes with it, video or poster.
     await pool.query(`
       CREATE TABLE IF NOT EXISTS whatsapp_video (
@@ -200,10 +212,18 @@ export async function settleInterrupted() {
   await getPool().query(`UPDATE whatsapp_messages SET status = 'unknown', error_message = 'The server restarted while sending' WHERE status = 'sending' AND created_at < NOW() - INTERVAL 5 MINUTE`);
 }
 
+/** Stops a running send if this error would hit every later message too. */
+export function accountProblem(code: number, error: string | null | undefined): boolean {
+  if (!STOP_CODES.has(code)) return false;
+  const job = getJob();
+  if (job?.running) job.message ||= `Stopped: account or template problem ${code}: ${error}`;
+  return true;
+}
+
 type Result = { status: "accepted" | "failed" | "unknown"; id?: string; code?: number; error?: string | null };
 
 /** Only an answer from WhatsApp counts as accepted or failed; a lost connection is "unknown". */
-async function sendOne(to: string, template: Template, media: "video" | "image", mediaId: string): Promise<Result> {
+async function sendOne(rowId: number, to: string, template: Template, media: "video" | "image", mediaId: string): Promise<Result> {
   for (let attempt = 1; ; attempt++) {
     let res: Response, data: any;
     try {
@@ -214,6 +234,7 @@ async function sendOne(to: string, template: Template, media: "video" | "image",
           messaging_product: "whatsapp",
           to,
           type: "template",
+          biz_opaque_callback_data: `qs5:${rowId}`, // comes back with every delivery update
           template: { name: template.name, language: { code: template.language }, components: [{ type: "header", parameters: [{ type: media, [media]: { id: mediaId } }] }] },
         }),
         signal: AbortSignal.timeout(30_000),
@@ -241,7 +262,7 @@ async function claim(kind: SendJob["kind"], template: string, r: Recipient, sent
   const [res] = (await pool.query(`INSERT IGNORE INTO whatsapp_messages (kind, template, campaign_key, phone, name, status, sent_by) VALUES (?, ?, ?, ?, ?, 'sending', ?)`, [kind, template, key, r.phone, r.name, sentBy])) as any[];
   if (res.affectedRows === 1) return res.insertId;
   // A refused message may be tried again, in the same log row.
-  const [retry] = (await pool.query(`UPDATE whatsapp_messages SET status = 'sending', sent_by = ?, created_at = NOW() WHERE campaign_key = ? AND status = 'failed'`, [sentBy, key])) as any[];
+  const [retry] = (await pool.query(`UPDATE whatsapp_messages SET status = 'sending', sent_by = ?, created_at = NOW(), wa_message_id = NULL, delivery = NULL, delivered_at = NULL, read_at = NULL WHERE campaign_key = ? AND status = 'failed'`, [sentBy, key])) as any[];
   if (retry.affectedRows !== 1) return null;
   const [rows] = (await pool.query(`SELECT id FROM whatsapp_messages WHERE campaign_key = ?`, [key])) as any[];
   return rows[0].id;
@@ -277,12 +298,13 @@ export async function startJob(messageKey: MessageKey, kind: SendJob["kind"], re
           job.total--;
           continue;
         }
-        const result = await sendOne(r.phone, template, MESSAGES[messageKey].media, mediaId);
+        const result = await sendOne(id, r.phone, template, MESSAGES[messageKey].media, mediaId);
         job[result.status]++;
-        await getPool().query(`UPDATE whatsapp_messages SET status = ?, wa_message_id = ?, error_code = ?, error_message = ? WHERE id = ?`, [result.status, result.id ?? null, result.code ?? null, result.error ?? null, id]);
+        // Only if still "sending": a delivery update may already have settled this row.
+        await getPool().query(`UPDATE whatsapp_messages SET status = ?, wa_message_id = ?, error_code = ?, error_message = ? WHERE id = ? AND status = 'sending'`, [result.status, result.id ?? null, result.code ?? null, result.error ?? null, id]);
         inARow = result.status === "accepted" ? 0 : inARow + 1;
-        if (result.code !== undefined && STOP_CODES.has(result.code)) job.message ||= `Stopped: account or template problem ${result.code}: ${result.error}`;
-        else if (inARow >= MAX_FAILURES_IN_A_ROW) job.message ||= `Stopped after ${MAX_FAILURES_IN_A_ROW} failures in a row. Last one: ${result.error}`;
+        if (result.code !== undefined && accountProblem(result.code, result.error)) break;
+        if (inARow >= MAX_FAILURES_IN_A_ROW) job.message ||= `Stopped after ${MAX_FAILURES_IN_A_ROW} failures in a row. Last one: ${result.error}`;
         await sleep(PAUSE_MS);
       }
     };

@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { formatIstDateTime } from "@/lib/date-utils";
 import { parsePhoneList } from "@/lib/phone";
 import type { SendJob } from "@/lib/whatsapp";
-import { MESSAGES, messageLabel, type MessageKey } from "@/lib/whatsapp-messages";
+import { failureReason, MESSAGES, messageLabel, type MessageKey } from "@/lib/whatsapp-messages";
 import { AlertTriangle, Download, Image as ImageIcon, MessageCircle, RefreshCw, Send, Square, Upload, Video } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -19,6 +19,7 @@ interface Status {
   counts: { contacts: number; registered: number; messaged: number; failed: number; waiting: number; waitingGotOther: number };
   job: SendJob | null;
   media: { fileName: string; expired: boolean } | null;
+  delivery: "on" | "off" | "no-secret" | null;
 }
 
 interface LogRow {
@@ -29,6 +30,9 @@ interface LogRow {
   name: string | null;
   phone: string;
   status: "sending" | "accepted" | "failed" | "unknown";
+  delivery: "sent" | "failed" | "delivered" | "read" | null;
+  delivered_at: string | null;
+  read_at: string | null;
   error_code: number | null;
   error_message: string | null;
   sent_by: string | null;
@@ -36,13 +40,19 @@ interface LogRow {
 
 type SendRequest = { message: MessageKey } & ({ kind: "custom"; numbers: string; people: number } | { kind: "campaign" | "retry"; limit: number | null; people: number });
 
-const STATUS_STYLES: Record<LogRow["status"], string> = {
-  accepted: "bg-emerald-50 text-emerald-800 border-emerald-300",
+type Result = "read" | "delivered" | "undelivered" | "waiting" | "failed" | "unknown" | "sending";
+const resultOf = (r: LogRow): Result => (r.status !== "accepted" ? r.status : r.delivery === "failed" ? "undelivered" : r.delivery === "delivered" || r.delivery === "read" ? r.delivery : "waiting");
+
+const RESULT_STYLES: Record<Result, string> = {
+  read: "bg-sky-50 text-sky-800 border-sky-300",
+  delivered: "bg-emerald-50 text-emerald-800 border-emerald-300",
+  undelivered: "bg-red-50 text-red-800 border-red-300",
+  waiting: "bg-gray-100 text-gray-700 border-gray-300",
   failed: "bg-red-50 text-red-800 border-red-300",
   unknown: "bg-amber-50 text-amber-800 border-amber-300",
   sending: "bg-gray-100 text-gray-700 border-gray-300",
 };
-const STATUS_LABELS: Record<LogRow["status"], string> = { accepted: "Accepted", failed: "Failed", unknown: "Not sure", sending: "Sending" };
+const RESULT_LABELS: Record<Result, string> = { read: "Read", delivered: "Delivered", undelivered: "Not delivered", waiting: "Accepted", failed: "Failed", unknown: "Not sure", sending: "Sending" };
 
 const inputCls = "w-full px-3 py-2 border border-gray-300 rounded-md text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#7A1020] focus:border-transparent";
 const primaryCls = "gap-2 bg-[#7A1020] text-white hover:bg-[#3A0710]";
@@ -156,11 +166,12 @@ export default function AdminWhatsapp() {
   const [numbers, setNumbers] = useState("");
   const [limit, setLimit] = useState("50");
   const [contactsText, setContactsText] = useState("");
-  const [busy, setBusy] = useState<"import" | "media" | null>(null);
+  const [busy, setBusy] = useState<"import" | "media" | "delivery" | null>(null);
   const mediaInput = useRef<HTMLInputElement>(null);
 
   const [logs, setLogs] = useState<LogRow[]>([]);
   const [logTotal, setLogTotal] = useState(0);
+  const [summary, setSummary] = useState({ delivered: 0, read: 0, undelivered: 0, waiting: 0 });
   const [logPages, setLogPages] = useState(1);
   const [page, setPage] = useState(1);
   const [logStatus, setLogStatus] = useState("");
@@ -197,6 +208,7 @@ export default function AdminWhatsapp() {
       const data = await readJson(res);
       setLogs(data.logs);
       setLogTotal(data.total);
+      setSummary(data.summary);
       setLogPages(data.totalPages);
     } catch (e) {
       setError(errorText(e, "Could not load the log"));
@@ -229,7 +241,7 @@ export default function AdminWhatsapp() {
   const waiting = status?.counts.waiting ?? 0;
   const cannotSend = !status || !!status.problem || running;
 
-  const act = async (kind: "import" | "media", work: () => Promise<string>) => {
+  const act = async (kind: "import" | "media" | "delivery", work: () => Promise<string>) => {
     setBusy(kind);
     setError("");
     setNotice("");
@@ -263,6 +275,12 @@ export default function AdminWhatsapp() {
     act("media", async () => {
       await readJson(await fetch(`/api/admin/whatsapp/media?message=${message}`, { method: "DELETE" }));
       return `The template's own ${mediaWord} will be sent from now on.`;
+    });
+
+  const turnOnDelivery = () =>
+    act("delivery", async () => {
+      await readJson(await fetch("/api/admin/whatsapp/delivery", { method: "POST" }));
+      return "Delivery updates are on. They cover messages sent from now on. Send one to your own phone to check.";
     });
 
   const stop = async () => {
@@ -373,7 +391,7 @@ export default function AdminWhatsapp() {
                   {(
                     [
                       ["In the list", status?.counts.contacts],
-                      [`Already got the ${mediaWord}`, status?.counts.messaged],
+                      [`Already sent the ${mediaWord}`, status?.counts.messaged],
                       ["Already registered this season (skipped)", status?.counts.registered],
                       ["Failed", status?.counts.failed],
                     ] as const
@@ -483,7 +501,12 @@ export default function AdminWhatsapp() {
           <div className="mt-8 mb-3 flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 className="text-xl font-bold text-gray-900">Message log</h2>
-              <p className="text-sm text-gray-600">Accepted means WhatsApp took the message. It doesn&apos;t show whether it was delivered or read.</p>
+              <p className="text-sm text-gray-600">Accepted means WhatsApp took the message, but has not said that it was delivered.</p>
+              {status?.delivery === "on" && (
+                <p className="mt-1 text-sm font-medium text-gray-800">
+                  Delivered {summary.delivered} (read {summary.read}) · Not delivered {summary.undelivered} · No delivery update {summary.waiting}
+                </p>
+              )}
             </div>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" className="gap-2" onClick={loadLogs}>
@@ -496,6 +519,20 @@ export default function AdminWhatsapp() {
               </Button>
             </div>
           </div>
+          {(status?.delivery === "off" || status?.delivery === "no-secret") && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              {status.delivery === "off" ? (
+                <>
+                  <span>Delivery updates are off, so this log can&apos;t show who received the message.</span>
+                  <Button size="sm" className={primaryCls} disabled={busy !== null} onClick={turnOnDelivery}>
+                    {busy === "delivery" ? "Please wait…" : "Turn on delivery updates"}
+                  </Button>
+                </>
+              ) : (
+                <span>To see who received the message, add WHATSAPP_APP_SECRET to the server&apos;s env file and restart the site.</span>
+              )}
+            </div>
+          )}
           <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <select aria-label="Message" value={logMessage} onChange={(e) => (setPage(1), setLogMessage(e.target.value))} className={inputCls}>
               <option value="">Video and poster</option>
@@ -505,9 +542,9 @@ export default function AdminWhatsapp() {
             <input aria-label="Search the log" placeholder="Search name or number" value={search} onChange={(e) => (setPage(1), setSearch(e.target.value))} className={inputCls} />
             <select aria-label="Result" value={logStatus} onChange={(e) => (setPage(1), setLogStatus(e.target.value))} className={inputCls}>
               <option value="">All results</option>
-              {(["accepted", "failed", "unknown", "sending"] as const).map((s) => (
+              {(Object.keys(RESULT_LABELS) as Result[]).map((s) => (
                 <option key={s} value={s}>
-                  {STATUS_LABELS[s]}
+                  {s === "waiting" ? "No delivery update yet" : s === "delivered" ? "Delivered (read or not)" : RESULT_LABELS[s]}
                 </option>
               ))}
             </select>
@@ -544,9 +581,9 @@ export default function AdminWhatsapp() {
                       <td className="px-4 py-3 text-gray-900">{r.name || (r.kind === "custom" ? "Chosen number" : "—")}</td>
                       <td className="px-4 py-3 whitespace-nowrap text-gray-700">+{r.phone}</td>
                       <td className="px-4 py-3">
-                        <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${STATUS_STYLES[r.status]}`}>{STATUS_LABELS[r.status]}</span>
+                        <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${RESULT_STYLES[resultOf(r)]}`}>{RESULT_LABELS[resultOf(r)]}</span>
                       </td>
-                      <td className="px-4 py-3 min-w-[200px] text-gray-600">{[r.error_code, r.error_message].filter((x) => x !== null).join(": ")}</td>
+                      <td className="px-4 py-3 min-w-[200px] text-gray-600">{r.read_at ? `Read ${formatIstDateTime(r.read_at)}` : r.delivered_at ? `Delivered ${formatIstDateTime(r.delivered_at)}` : failureReason(r.error_code, r.error_message)}</td>
                       <td className="px-4 py-3 whitespace-nowrap text-gray-600">{r.sent_by}</td>
                     </tr>
                   ))}
