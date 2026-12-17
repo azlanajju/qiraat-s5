@@ -1,0 +1,507 @@
+"use client";
+
+import AdminHeader from "@/components/admin/AdminHeader";
+import AdminSidebar from "@/components/admin/AdminSidebar";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { formatIstDateTime } from "@/lib/date-utils";
+import { parsePhoneList } from "@/lib/phone";
+import type { SendJob } from "@/lib/whatsapp";
+import { Download, MessageCircle, RefreshCw, Send, Square, Upload } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+interface Status {
+  problem: string | null;
+  template: { name: string; status: string; body: string; footer: string; button: { text: string; url?: string } | null } | null;
+  counts: { contacts: number; registered: number; messaged: number; failed: number; waiting: number };
+  job: SendJob | null;
+  video: { fileName: string; uploadedAt: string; expired: boolean } | null;
+}
+
+interface LogRow {
+  id: number;
+  created_at: string;
+  kind: "campaign" | "custom";
+  name: string | null;
+  phone: string;
+  status: "sending" | "accepted" | "failed" | "unknown";
+  error_code: number | null;
+  error_message: string | null;
+  sent_by: string | null;
+}
+
+type SendRequest = { kind: "custom"; numbers: string; people: number } | { kind: "campaign" | "retry"; limit: number | null; people: number };
+
+const STATUS_STYLES: Record<LogRow["status"], string> = {
+  accepted: "bg-emerald-50 text-emerald-800 border-emerald-300",
+  failed: "bg-red-50 text-red-800 border-red-300",
+  unknown: "bg-amber-50 text-amber-800 border-amber-300",
+  sending: "bg-gray-100 text-gray-700 border-gray-300",
+};
+const STATUS_LABELS: Record<LogRow["status"], string> = { accepted: "Accepted", failed: "Failed", unknown: "Not sure", sending: "Sending" };
+
+const inputCls = "w-full px-3 py-2 border border-gray-300 rounded-md text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#7A1020] focus:border-transparent";
+const primaryCls = "gap-2 bg-[#7A1020] text-white hover:bg-[#3A0710]";
+const people = (n: number) => `${n.toLocaleString("en-IN")} ${n === 1 ? "person" : "people"}`;
+const errorText = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
+
+async function readJson(res: Response) {
+  const data = await res.json().catch(() => null);
+  if (!data?.success) throw new Error(data?.error || `Something went wrong (${res.status})`);
+  return data;
+}
+
+function SendDialog({ request, onClose, onStarted }: { request: SendRequest; onClose: () => void; onStarted: () => void }) {
+  const [pin, setPin] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !busy && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [busy, onClose]);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const { people: _people, ...body } = request;
+      await readJson(await fetch("/api/admin/whatsapp/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, pin }) }));
+      onStarted();
+    } catch (err) {
+      setError(errorText(err, "Could not start sending"));
+      setPin("");
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
+      <form onSubmit={submit} role="dialog" aria-modal="true" aria-labelledby="send-title" className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+        <h2 id="send-title" className="text-lg font-semibold text-gray-900">
+          Send WhatsApp message to {people(request.people)}?
+        </h2>
+        <p className="mt-2 text-sm text-gray-700">Messages can&apos;t be taken back once sent, and Meta charges for each one.</p>
+        <label htmlFor="send-pin" className="mt-4 block text-sm font-medium text-gray-700">
+          Enter the PIN to send
+        </label>
+        <input id="send-pin" type="password" inputMode="numeric" autoComplete="off" autoFocus value={pin} onChange={(e) => setPin(e.target.value)} className={`mt-1 ${inputCls}`} />
+        {error && (
+          <p role="alert" className="mt-2 text-sm text-red-700">
+            {error}
+          </p>
+        )}
+        <div className="mt-5 flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={busy || !pin.trim()} className={primaryCls}>
+            {busy ? "Starting…" : "Send"}
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+export default function AdminWhatsapp() {
+  const router = useRouter();
+  const [status, setStatus] = useState<Status | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [request, setRequest] = useState<SendRequest | null>(null);
+  const [numbers, setNumbers] = useState("");
+  const [limit, setLimit] = useState("50");
+  const [contactsText, setContactsText] = useState("");
+  const [busy, setBusy] = useState<"import" | "video" | null>(null);
+  const videoInput = useRef<HTMLInputElement>(null);
+
+  const [logs, setLogs] = useState<LogRow[]>([]);
+  const [logTotal, setLogTotal] = useState(0);
+  const [logPages, setLogPages] = useState(1);
+  const [page, setPage] = useState(1);
+  const [logStatus, setLogStatus] = useState("");
+  const [logKind, setLogKind] = useState("");
+  const [search, setSearch] = useState("");
+
+  const filters = new URLSearchParams();
+  if (logStatus) filters.set("status", logStatus);
+  if (logKind) filters.set("kind", logKind);
+  if (search.trim()) filters.set("search", search.trim());
+  const filterQuery = filters.toString();
+
+  const loadStatus = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/whatsapp");
+      if (res.status === 401) return router.push("/admin/login");
+      setStatus(await readJson(res));
+    } catch (e) {
+      setError(errorText(e, "Could not load the WhatsApp page"));
+    }
+  }, [router]);
+
+  const loadLogs = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/admin/whatsapp/logs?page=${page}&${filterQuery}`);
+      if (res.status === 401) return;
+      const data = await readJson(res);
+      setLogs(data.logs);
+      setLogTotal(data.total);
+      setLogPages(data.totalPages);
+    } catch (e) {
+      setError(errorText(e, "Could not load the log"));
+    }
+  }, [page, filterQuery]);
+
+  useEffect(() => {
+    loadStatus();
+  }, [loadStatus]);
+  useEffect(() => {
+    const t = setTimeout(loadLogs, 250); // small delay while typing in search
+    return () => clearTimeout(t);
+  }, [loadLogs]);
+
+  const job = status?.job ?? null;
+  const running = !!job?.running;
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => {
+      loadStatus();
+      loadLogs();
+    }, 3000);
+    return () => clearInterval(t);
+  }, [running, loadStatus, loadLogs]);
+
+  const closeDialog = useCallback(() => setRequest(null), []);
+  const custom = parsePhoneList(numbers);
+  const limitNumber = limit.trim() === "" ? null : Number(limit);
+  const limitOk = limitNumber === null || (Number.isInteger(limitNumber) && limitNumber > 0);
+  const waiting = status?.counts.waiting ?? 0;
+  const cannotSend = !status || !!status.problem || running;
+
+  const act = async (kind: "import" | "video", work: () => Promise<string>) => {
+    setBusy(kind);
+    setError("");
+    setNotice("");
+    try {
+      setNotice(await work());
+      await loadStatus();
+    } catch (e) {
+      setError(errorText(e, "Something went wrong"));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const importContacts = () =>
+    act("import", async () => {
+      const data = await readJson(await fetch("/api/admin/whatsapp/contacts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: contactsText }) }));
+      setContactsText("");
+      const bad = data.invalid as string[];
+      return `${data.added} added, ${data.alreadyThere} already in the list.${bad.length ? ` ${bad.length} could not be read: ${bad.slice(0, 20).join(" · ")}${bad.length > 20 ? " …" : ""}` : ""}`;
+    });
+
+  const uploadVideo = (file: File) =>
+    act("video", async () => {
+      const form = new FormData();
+      form.set("file", file);
+      await readJson(await fetch("/api/admin/whatsapp/video", { method: "POST", body: form }));
+      return `"${file.name}" will be sent from now on.`;
+    });
+
+  const resetVideo = () =>
+    act("video", async () => {
+      await readJson(await fetch("/api/admin/whatsapp/video", { method: "DELETE" }));
+      return "The template's own video will be sent from now on.";
+    });
+
+  const stop = async () => {
+    await fetch("/api/admin/whatsapp/stop", { method: "POST" });
+    loadStatus();
+  };
+
+  const done = job ? job.accepted + job.failed + job.unknown : 0;
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50">
+      <AdminSidebar />
+      <div className="lg:ml-64">
+        <AdminHeader />
+        <div className="max-w-7xl mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 md:py-8">
+          <div className="mb-6">
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 mb-2 tracking-tight flex items-center gap-2 sm:gap-3">
+              <MessageCircle className="h-6 w-6 sm:h-8 sm:w-8 text-[#7A1020]" />
+              WhatsApp Messages
+            </h1>
+            <p className="text-sm sm:text-base text-gray-600">Send the registration announcement and see who it went to.</p>
+          </div>
+
+          {status?.problem && (
+            <div role="alert" className="mb-4 p-3 bg-amber-50 border border-amber-300 rounded-lg text-sm text-amber-900">
+              {status.problem}
+            </div>
+          )}
+          {error && (
+            <div role="alert" className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">
+              {error}
+            </div>
+          )}
+          {notice && (
+            <div role="status" className="mb-4 p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-sm text-emerald-800 break-words">
+              {notice}
+            </div>
+          )}
+
+          {job && (
+            <Card className="mb-6 border-0 shadow-md">
+              <CardContent className="p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="font-semibold text-gray-900">
+                    {running ? (job.stopRequested ? "Stopping…" : "Sending…") : "Last send"} {done} of {job.total}
+                  </p>
+                  {running && (
+                    <Button variant="outline" size="sm" className="gap-2 text-red-700" onClick={stop} disabled={job.stopRequested}>
+                      <Square className="h-3.5 w-3.5" /> Stop
+                    </Button>
+                  )}
+                </div>
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-gray-200">
+                  <div className="h-full bg-[#7A1020] transition-all" style={{ width: `${job.total ? (done / job.total) * 100 : 100}%` }} />
+                </div>
+                <p className="mt-2 text-sm text-gray-600">
+                  Accepted {job.accepted} · Failed {job.failed} · Not sure {job.unknown} · Started by {job.startedBy}, {formatIstDateTime(job.startedAt)}
+                </p>
+                {job.message && <p className="mt-2 text-sm font-medium text-red-700">{job.message}</p>}
+                {running && <p className="mt-2 text-xs text-gray-500">You can close this page. Sending continues on the server.</p>}
+              </CardContent>
+            </Card>
+          )}
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <Card className="border-0 shadow-md">
+              <CardContent className="p-4 sm:p-5">
+                <h2 className="text-lg font-semibold text-gray-900">Send to chosen numbers</h2>
+                <label htmlFor="numbers" className="mt-1 block text-sm text-gray-600">
+                  One per line, or separated by commas. Up to 100.
+                </label>
+                <textarea id="numbers" rows={5} value={numbers} onChange={(e) => setNumbers(e.target.value)} placeholder="9876543210" className={`mt-3 ${inputCls}`} />
+                {custom.invalid.length > 0 && <p className="mt-2 text-sm text-red-700 break-words">Can&apos;t read: {custom.invalid.slice(0, 10).join(", ")}</p>}
+                <Button className={`mt-3 ${primaryCls}`} disabled={cannotSend || custom.phones.length === 0 || custom.invalid.length > 0} onClick={() => setRequest({ kind: "custom", numbers, people: custom.phones.length })}>
+                  <Send className="h-4 w-4" /> Send to {people(custom.phones.length)}
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Card className="border-0 shadow-md">
+              <CardContent className="p-4 sm:p-5">
+                <h2 className="text-lg font-semibold text-gray-900">Send to old contacts</h2>
+                <dl className="mt-3 space-y-1 text-sm text-gray-700">
+                  {(
+                    [
+                      ["In the list", status?.counts.contacts],
+                      ["Already messaged", status?.counts.messaged],
+                      ["Already registered this season (skipped)", status?.counts.registered],
+                      ["Failed", status?.counts.failed],
+                    ] as const
+                  ).map(([label, value]) => (
+                    <div key={label} className="flex justify-between gap-4">
+                      <dt>{label}</dt>
+                      <dd className="tabular-nums">{value?.toLocaleString("en-IN") ?? "…"}</dd>
+                    </div>
+                  ))}
+                  <div className="flex justify-between gap-4 border-t border-gray-200 pt-1 font-semibold text-gray-900">
+                    <dt>Still to send</dt>
+                    <dd className="tabular-nums">{status ? waiting.toLocaleString("en-IN") : "…"}</dd>
+                  </div>
+                </dl>
+                <label htmlFor="limit" className="mt-4 block text-sm font-medium text-gray-700">
+                  How many now? Leave empty for everyone.
+                </label>
+                <input id="limit" inputMode="numeric" value={limit} onChange={(e) => setLimit(e.target.value)} className={`mt-1 max-w-[140px] ${inputCls}`} />
+                {!limitOk && <p className="mt-1 text-sm text-red-700">Enter a whole number above 0.</p>}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button className={primaryCls} disabled={cannotSend || waiting === 0 || !limitOk} onClick={() => setRequest({ kind: "campaign", limit: limitNumber, people: Math.min(limitNumber ?? waiting, waiting) })}>
+                    <Send className="h-4 w-4" /> Send to {people(limitOk ? Math.min(limitNumber ?? waiting, waiting) : 0)}
+                  </Button>
+                  {!!status?.counts.failed && (
+                    <Button variant="outline" disabled={cannotSend} onClick={() => setRequest({ kind: "retry", limit: null, people: status.counts.failed })}>
+                      Retry {status.counts.failed} failed
+                    </Button>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-0 shadow-md">
+              <CardContent className="p-4 sm:p-5">
+                <h2 className="text-lg font-semibold text-gray-900">Add old contacts</h2>
+                <label htmlFor="contacts" className="mt-1 block text-sm text-gray-600">
+                  One person per line: name, phone. Or choose a CSV file. This doesn&apos;t send anything.
+                </label>
+                <textarea id="contacts" rows={5} value={contactsText} onChange={(e) => setContactsText(e.target.value)} placeholder="Name, 9876543210" className={`mt-3 ${inputCls}`} />
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <input
+                    type="file"
+                    accept=".csv,.txt"
+                    aria-label="Choose a CSV file of contacts"
+                    className="max-w-full text-sm text-gray-700"
+                    onChange={async (e) => {
+                      const input = e.target;
+                      const file = input.files?.[0];
+                      if (file) setContactsText(await file.text());
+                      input.value = "";
+                    }}
+                  />
+                  <Button variant="outline" disabled={busy !== null || !contactsText.trim()} onClick={importContacts}>
+                    {busy === "import" ? "Adding…" : "Add to the list"}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-0 shadow-md">
+              <CardContent className="p-4 sm:p-5">
+                <h2 className="text-lg font-semibold text-gray-900">The message</h2>
+                <div className="mt-3 rounded-lg bg-[#E5DDD5] p-3">
+                  <div className="max-h-60 overflow-y-auto rounded-lg bg-white p-3 text-sm text-gray-900">
+                    <p className="mb-2 rounded bg-gray-100 px-2 py-1 text-xs text-gray-600 break-words">Video: {status?.video ? status.video.fileName : "the template's own video"}</p>
+                    <p className="whitespace-pre-wrap">{status?.template?.body.replace(/\*(.+?)\*/g, "$1") ?? "…"}</p>
+                    {status?.template?.footer && <p className="mt-2 text-xs text-gray-500">{status.template.footer}</p>}
+                    {status?.template?.button && (
+                      <p className="mt-2 border-t border-gray-200 pt-2 text-center font-medium text-emerald-700 break-words">
+                        {status.template.button.text}
+                        <span className="block text-xs font-normal text-gray-500">{status.template.button.url}</span>
+                      </p>
+                    )}
+                  </div>
+                </div>
+                {status?.video?.expired && <p className="mt-2 text-sm text-red-700">This video has expired on WhatsApp. Upload it again.</p>}
+                <input
+                  ref={videoInput}
+                  type="file"
+                  accept="video/mp4"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) uploadVideo(file);
+                  }}
+                />
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button variant="outline" className="gap-2" disabled={busy !== null || cannotSend} onClick={() => videoInput.current?.click()}>
+                    <Upload className="h-4 w-4" /> {busy === "video" ? "Please wait…" : "Use another video (MP4, up to 16 MB)"}
+                  </Button>
+                  {status?.video && (
+                    <Button variant="outline" disabled={busy !== null || cannotSend} onClick={resetVideo}>
+                      Use the template&apos;s video
+                    </Button>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="mt-8 mb-3 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold text-gray-900">Message log</h2>
+              <p className="text-sm text-gray-600">Accepted means WhatsApp took the message. It doesn&apos;t show whether it was delivered or read.</p>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" className="gap-2" onClick={loadLogs}>
+                <RefreshCw className="h-3.5 w-3.5" /> Refresh
+              </Button>
+              <Button asChild variant="outline" size="sm" className="gap-2">
+                <a href={`/api/admin/whatsapp/logs?format=csv&${filterQuery}`}>
+                  <Download className="h-3.5 w-3.5" /> Download CSV
+                </a>
+              </Button>
+            </div>
+          </div>
+          <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <input aria-label="Search the log" placeholder="Search name or number" value={search} onChange={(e) => (setPage(1), setSearch(e.target.value))} className={inputCls} />
+            <select aria-label="Result" value={logStatus} onChange={(e) => (setPage(1), setLogStatus(e.target.value))} className={inputCls}>
+              <option value="">All results</option>
+              {(["accepted", "failed", "unknown", "sending"] as const).map((s) => (
+                <option key={s} value={s}>
+                  {STATUS_LABELS[s]}
+                </option>
+              ))}
+            </select>
+            <select aria-label="Sent to" value={logKind} onChange={(e) => (setPage(1), setLogKind(e.target.value))} className={inputCls}>
+              <option value="">Old contacts and chosen numbers</option>
+              <option value="campaign">Old contacts</option>
+              <option value="custom">Chosen numbers</option>
+            </select>
+          </div>
+          <Card>
+            <CardContent className="p-0 overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+                  <tr>
+                    {["When", "Name", "Phone", "Result", "Details", "Sent by"].map((h) => (
+                      <th key={h} className="px-4 py-3 whitespace-nowrap">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {logs.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-10 text-center text-gray-500">
+                        No messages found.
+                      </td>
+                    </tr>
+                  )}
+                  {logs.map((r) => (
+                    <tr key={r.id}>
+                      <td className="px-4 py-3 whitespace-nowrap text-gray-600">{formatIstDateTime(r.created_at)}</td>
+                      <td className="px-4 py-3 text-gray-900">{r.name || (r.kind === "custom" ? "Chosen number" : "—")}</td>
+                      <td className="px-4 py-3 whitespace-nowrap text-gray-700">+{r.phone}</td>
+                      <td className="px-4 py-3">
+                        <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${STATUS_STYLES[r.status]}`}>{STATUS_LABELS[r.status]}</span>
+                      </td>
+                      <td className="px-4 py-3 min-w-[200px] text-gray-600">{[r.error_code, r.error_message].filter((x) => x !== null).join(": ")}</td>
+                      <td className="px-4 py-3 whitespace-nowrap text-gray-600">{r.sent_by}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </CardContent>
+          </Card>
+          <div className="mt-4 flex items-center justify-between text-sm text-gray-600">
+            <span>
+              {logTotal} message{logTotal === 1 ? "" : "s"} · Page {page} of {logPages}
+            </span>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+                Previous
+              </Button>
+              <Button variant="outline" size="sm" disabled={page >= logPages} onClick={() => setPage((p) => p + 1)}>
+                Next
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {request && (
+        <SendDialog
+          request={request}
+          onClose={closeDialog}
+          onStarted={() => {
+            if (request.kind === "custom") setNumbers("");
+            setRequest(null);
+            setNotice("");
+            setError("");
+            loadStatus();
+            setTimeout(loadLogs, 1000);
+          }}
+        />
+      )}
+    </div>
+  );
+}

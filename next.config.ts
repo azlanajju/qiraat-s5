@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Increase body size limit for video uploads
   experimental: {
+    // Admin API requests pass through proxy.ts, which cuts bodies off at 10 MB by default (WhatsApp videos can be 16 MB).
+    proxyClientMaxBodySize: "20mb",
     serverActions: {
       bodySizeLimit: "1gb",
     },
