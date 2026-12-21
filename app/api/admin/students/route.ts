@@ -1,5 +1,6 @@
 import { currentAdmin, logActivity } from "@/lib/activity-log";
 import { getPool } from "@/lib/db";
+import { findPreviousMatches } from "@/lib/previous-participants";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
@@ -103,7 +104,8 @@ export async function GET(request: NextRequest) {
          MAX(vs.id) as latest_submission_id,
          (SELECT v2.uploaded_by_admin_name FROM video_submissions v2 WHERE v2.student_id = s.id ORDER BY v2.id DESC LIMIT 1) as uploaded_by_admin_name,
          s.id_card_key,
-         s.id_card_url
+         s.id_card_url,
+         DATE_FORMAT(s.date_of_birth, '%Y-%m-%d') AS dob_key
          FROM students s
          LEFT JOIN video_submissions vs ON s.id = vs.student_id
          WHERE ${whereClause}
@@ -116,6 +118,13 @@ export async function GET(request: NextRequest) {
       studentsQuery += ` ORDER BY s.created_at DESC LIMIT ? OFFSET ?`;
       
       const [students] = (await connection.execute(studentsQuery, [...params, limit, offset])) as any[];
+
+      // Who took part last year. The list still loads if this fails.
+      const previous = await findPreviousMatches(students).catch((e) => {
+        console.error("Previous participants match error:", e);
+        return new Map();
+      });
+      for (const s of students) s.previous = previous.get(s.id) ?? null;
 
       return NextResponse.json({
         success: true,

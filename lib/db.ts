@@ -36,6 +36,27 @@ export async function ensurePageVisitsTable(conn: Pick<mysql.Pool, "execute"> = 
   `);
 }
 
+let sourceColumnsReady: Promise<void> | null = null;
+/** Adds the "where did they come from" columns to tables that already exist on the live server. Runs once per process. */
+export function ensureSourceColumns(): Promise<void> {
+  sourceColumnsReady ??= (async () => {
+    const pool = getPool();
+    await ensurePageVisitsTable(pool);
+    const [cols] = (await pool.query(
+      `SELECT TABLE_NAME AS t, COLUMN_NAME AS c FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND ((TABLE_NAME = 'page_visits' AND COLUMN_NAME = 'src') OR (TABLE_NAME = 'students' AND COLUMN_NAME IN ('src', 'heard_from')))`
+    )) as any[];
+    const has = (t: string, c: string) => cols.some((r: any) => r.t === t && r.c === c);
+    if (!has("page_visits", "src")) await pool.query(`ALTER TABLE page_visits ADD COLUMN src VARCHAR(40) NULL, ADD INDEX idx_page_src (page, src)`);
+    if (!has("students", "src")) await pool.query(`ALTER TABLE students ADD COLUMN src VARCHAR(40) NULL, ADD INDEX idx_students_src (src)`);
+    if (!has("students", "heard_from")) await pool.query(`ALTER TABLE students ADD COLUMN heard_from VARCHAR(20) NULL`);
+  })().catch((e) => {
+    sourceColumnsReady = null;
+    throw e;
+  });
+  return sourceColumnsReady;
+}
+
 // Initialize database schema
 export async function initializeDatabase(): Promise<void> {
   // First, create database if it doesn't exist (connect without database)

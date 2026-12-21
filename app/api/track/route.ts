@@ -1,7 +1,8 @@
 // Counts a visit to a public page. Called once per page load by <PageVisitTracker />.
 // A random, anonymous visitor id (cookie "qv") separates unique visitors from repeat views.
-// No IP address or personal data is stored.
-import { ensurePageVisitsTable, getPool } from "@/lib/db";
+// No IP address or personal data is stored. "src" is the link tag, e.g. ad_kl for the Kerala Facebook ad.
+import { ensureSourceColumns, getPool } from "@/lib/db";
+import { cleanSrc } from "@/lib/referral";
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -9,8 +10,6 @@ const TRACKED_PAGES = ["home", "register"] as const;
 const VISITOR_COOKIE = "qv";
 const BOT_UA = /bot|crawl|spider|slurp|facebookexternalhit|whatsapp|preview|headless|lighthouse|curl|wget|python|axios|node-fetch/i;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-let tableReady: Promise<void> | null = null;
 
 /** Today's date in India (YYYY-MM-DD), so "today" matches the competition's time zone. */
 function istDate(d = new Date()): string {
@@ -39,12 +38,8 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    tableReady ??= ensurePageVisitsTable().catch((e) => {
-      tableReady = null;
-      throw e;
-    });
-    await tableReady;
-    await getPool().execute(`INSERT INTO page_visits (page, visitor_id, visit_date) VALUES (?, ?, ?)`, [page, visitorId, istDate()]);
+    await ensureSourceColumns();
+    await getPool().execute(`INSERT INTO page_visits (page, visitor_id, visit_date, src) VALUES (?, ?, ?, ?)`, [page, visitorId, istDate(), cleanSrc(body?.src)]);
   } catch (error) {
     console.error("Page visit tracking failed:", (error as Error).message);
   }

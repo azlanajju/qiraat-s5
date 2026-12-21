@@ -1,6 +1,7 @@
 "use client";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import SourceStats from "@/components/admin/SourceStats";
 import { ClipboardList, Eye, Globe, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -61,6 +62,7 @@ export default function VisitorStats() {
   const [data, setData] = useState<VisitorData | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -88,7 +90,7 @@ export default function VisitorStats() {
           <h2 className="text-xl font-semibold text-gray-900">Website Visitors</h2>
           <p className="text-sm text-gray-500">Landing page and registration page visits. Unique visitors are counted per browser.</p>
         </div>
-        <button onClick={load} className="inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-[#7A1020]" disabled={loading}>
+        <button onClick={() => { load(); setRefreshKey((k) => k + 1); }} className="inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-[#7A1020]" disabled={loading}>
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           Refresh
         </button>
@@ -136,6 +138,7 @@ export default function VisitorStats() {
               </ResponsiveContainer>
             </CardContent>
           </Card>
+          <SourceStats refreshKey={refreshKey} />
         </>
       )}
     </section>

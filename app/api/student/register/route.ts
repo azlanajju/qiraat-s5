@@ -1,5 +1,6 @@
 import { logActivity } from "@/lib/activity-log";
-import { getPool } from "@/lib/db";
+import { ensureSourceColumns, getPool } from "@/lib/db";
+import { cleanSrc, isHeardFrom } from "@/lib/referral";
 import { isValidDob, SEASON } from "@/lib/season";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -22,6 +23,7 @@ export async function POST(request: NextRequest) {
     }
 
     const pool = getPool();
+    await ensureSourceColumns();
     const connection = await pool.getConnection();
 
     try {
@@ -53,9 +55,9 @@ export async function POST(request: NextRequest) {
       const [result] = await connection.execute(
         `INSERT INTO students (
           full_name, phone, date_of_birth, city, state, 
-          id_card_key, id_card_url, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'submitted')`,
-        [body.fullName, body.phone, body.dateOfBirth, body.city || null, body.state || null, body.idCardKey, body.idCardUrl || `s3://${process.env.AWS_S3_BUCKET_NAME}/${body.idCardKey}`]
+          id_card_key, id_card_url, status, src, heard_from
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'submitted', ?, ?)`,
+        [body.fullName, body.phone, body.dateOfBirth, body.city || null, body.state || null, body.idCardKey, body.idCardUrl || `s3://${process.env.AWS_S3_BUCKET_NAME}/${body.idCardKey}`, cleanSrc(body.src), isHeardFrom(body.heardFrom) ? body.heardFrom : null]
       );
 
       const insertResult = result as any;

@@ -1,5 +1,6 @@
 "use client";
 
+import { currentSrc } from "@/lib/referral";
 import { useEffect, useRef } from "react";
 
 /** Records one visit to this page (see /api/track). Renders nothing. */
@@ -11,7 +12,7 @@ export function usePageVisit(page: "home" | "register") {
     fetch("/api/track", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ page }),
+      body: JSON.stringify({ page, src: currentSrc() }),
       keepalive: true,
     }).catch(() => {});
   }, [page]);

@@ -21,7 +21,7 @@ const EMAIL = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/;
 export const isEmail = (v: string) => v.length <= 190 && EMAIL.test(v);
 
 /** Splits CSV (or text pasted from Excel) into rows of cells. Quoted cells may contain commas and line breaks. */
-function parseCsv(text: string): string[][] {
+export function parseCsv(text: string): string[][] {
   const separator = text.split("\n", 1)[0].includes("\t") ? "\t" : ",";
   const rows: string[][] = [[""]];
   let quoted = false;

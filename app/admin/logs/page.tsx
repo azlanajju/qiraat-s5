@@ -44,6 +44,7 @@ const ACTION_LABELS: Record<string, string> = {
   "whatsapp.video": "WhatsApp video or poster changed",
   "whatsapp.delivery": "WhatsApp delivery updates turned on",
   "institution.import": "Institutions added",
+  "previous.import": "Last year's list loaded",
   "institution.email_send": "Institution emails started",
   "institution.email_finished": "Institution emails ended",
   "institution.email_test": "Institution test email sent",

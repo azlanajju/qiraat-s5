@@ -5,6 +5,7 @@ import { DEMO_MODE, isValidDob, registrationLabel, registrationStatus, SEASON } 
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import { usePageVisit } from "@/components/PageVisitTracker";
+import { currentSrc, HEARD_FROM } from "@/lib/referral";
 import SuccessPopup from "@/components/SuccessPopup";
 import { Button } from "@/components/ui/button";
 import UploadProgressOverlay from "@/components/UploadProgressOverlay";
@@ -30,6 +31,7 @@ const registrationSchema = z.object({
     .refine((date) => isValidDob(date), `Age must be between 10 and 16 years. ${SEASON.ageRuleText}`),
   city: z.string().optional(),
   state: z.string().optional(),
+  heardFrom: z.string().min(1, "Please tell us how you heard about the competition"),
 });
 
 type RegistrationFormData = z.infer<typeof registrationSchema>;
@@ -279,9 +281,15 @@ export default function StudentRegistration() {
     handleSubmit,
     formState: { errors },
     reset,
+    setValue,
   } = useForm<RegistrationFormData>({
     resolver: zodResolver(registrationSchema),
   });
+
+  // Visitors from a Facebook/Instagram ad link (?src=ad_kl etc.) start with "ad" selected; they can change it.
+  useEffect(() => {
+    if (currentSrc()?.startsWith("ad")) setValue("heardFrom", "ad");
+  }, [setValue]);
 
   const previousErrorsRef = useRef<typeof errors>({});
 
@@ -493,6 +501,7 @@ export default function StudentRegistration() {
         },
         body: JSON.stringify({
           ...data,
+          src: currentSrc(),
           idCardKey: idCardFileKey,
           idCardUrl: idCardFileUrl || `s3://${process.env.NEXT_PUBLIC_AWS_S3_BUCKET_NAME || "bucket"}/${idCardFileKey}`,
         }),
@@ -900,6 +909,27 @@ export default function StudentRegistration() {
                         State
                       </label>
                       <input {...register("state")} type="text" id="state" className="w-full px-3 sm:px-4 py-2 sm:py-2.5 md:py-3 bg-white/10 backdrop-blur-sm border border-[#C9A24D]/50 rounded-lg text-sm sm:text-base text-[#FFFFFF] placeholder-[#F3E2C7]/60 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/50 focus:border-[#D4AF37] transition-all" placeholder="State" />
+                    </div>
+
+                    <div className="md:col-span-2">
+                      <label htmlFor="heardFrom" className="block text-xs sm:text-sm font-semibold text-[#FFFFFF] mb-1.5 sm:mb-2">
+                        How did you hear about the competition? <span className="text-red-400">*</span>
+                      </label>
+                      <select {...register("heardFrom")} id="heardFrom" defaultValue="" aria-invalid={!!errors.heardFrom} aria-describedby={errors.heardFrom ? "heardFrom-error" : undefined} className="w-full px-3 sm:px-4 py-2 sm:py-2.5 md:py-3 bg-white/10 backdrop-blur-sm border border-[#C9A24D]/50 rounded-lg text-sm sm:text-base text-[#FFFFFF] focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/50 focus:border-[#D4AF37] transition-all">
+                        <option value="" disabled className="text-gray-900">
+                          Choose one
+                        </option>
+                        {HEARD_FROM.map((o) => (
+                          <option key={o.value} value={o.value} className="text-gray-900">
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                      {errors.heardFrom && (
+                        <p id="heardFrom-error" className="mt-1 text-xs sm:text-sm text-red-300">
+                          {errors.heardFrom.message}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>

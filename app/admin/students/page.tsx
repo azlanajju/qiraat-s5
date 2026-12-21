@@ -6,9 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import VideoPlayer from "@/components/VideoPlayer";
 import { formatStudentId } from "@/lib/utils";
-import { ArrowLeft, Calendar, Download, Eye, FileText, Play, Upload, X } from "lucide-react";
+import { PreviousBadge } from "@/components/admin/PreviousBadge";
+import type { PreviousMatch } from "@/lib/previous-participants";
+import { ArrowLeft, Calendar, Download, Eye, FileText, History, Play, Upload, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { heardFromLabel, srcLabel } from "@/lib/referral";
 import { useEffect, useState } from "react";
 
 interface Student {
@@ -26,6 +29,9 @@ interface Student {
   latest_submission_id: number | null;
   id_card_key: string | null;
   id_card_url: string | null;
+  src?: string | null;
+  heard_from?: string | null;
+  previous?: PreviousMatch | null;
 }
 
 export default function AdminStudents() {
@@ -50,6 +56,9 @@ export default function AdminStudents() {
   const [isLoadingVideo, setIsLoadingVideo] = useState(false);
   const [preloadVideoUrl, setPreloadVideoUrl] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const [lastYear, setLastYear] = useState<{ season: number; count: number } | null>(null);
+  const [lastYearBusy, setLastYearBusy] = useState(false);
+  const [lastYearNotice, setLastYearNotice] = useState<{ ok: boolean; text: string } | null>(null);
   
   // Video upload state
   const [showUploadModal, setShowUploadModal] = useState(false);
@@ -118,6 +127,34 @@ export default function AdminStudents() {
       fetchStudents();
     }
   }, [page, statusFilter, search, dateFrom, dateTo, stateFilter, cityFilter, noSubmissionsFilter, checkingAuth]);
+
+  useEffect(() => {
+    if (checkingAuth) return;
+    fetch("/api/admin/students/previous")
+      .then((r) => r.json())
+      .then((d) => d.success && setLastYear({ season: d.season, count: d.count }))
+      .catch(() => {});
+  }, [checkingAuth]);
+
+  const importLastYear = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setLastYearBusy(true);
+    setLastYearNotice(null);
+    try {
+      const res = await fetch("/api/admin/students/previous", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: await file.text() }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.success) throw new Error(d.error || "Could not load the list");
+      setLastYear((y) => ({ season: y?.season ?? 4, count: d.count }));
+      setLastYearNotice({ ok: true, text: `Last year's list loaded: ${d.count.toLocaleString("en-IN")} children.${d.invalidCount ? ` ${d.invalidCount} lines could not be read, for example: ${d.invalid.slice(0, 3).join(" | ")}` : ""}` });
+      fetchStudents();
+    } catch (err) {
+      setLastYearNotice({ ok: false, text: (err as Error).message });
+    } finally {
+      setLastYearBusy(false);
+    }
+  };
 
   const fetchStudents = async () => {
     try {
@@ -370,6 +407,9 @@ export default function AdminStudents() {
           "Last Video Date": student.last_video_date ? new Date(student.last_video_date).toLocaleDateString() : "",
           "Video Uploaded By": student.video_count > 0 ? (student.uploaded_by_admin_name ? `Admin: ${student.uploaded_by_admin_name}` : "Student") : "",
           "Registered Date": new Date(student.created_at).toLocaleDateString(),
+          "Took Part Before": student.previous ? (student.previous.sure ? student.previous.records.map((r) => `Season ${r.season} (S-${String(r.oldId).padStart(2, "0")})`).join(", ") : "Same phone number as last year (check)") : "",
+          "Heard About Us": student.heard_from ? heardFromLabel(student.heard_from) : "",
+          "Link Tag": student.src ? `${srcLabel(student.src)} (${student.src})` : "",
           "Registered Time": new Date(student.created_at).toLocaleTimeString(),
         }));
 
@@ -414,7 +454,12 @@ export default function AdminStudents() {
               <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 mb-2 tracking-tight">Student Registrations</h1>
               <p className="text-sm sm:text-base text-gray-600">Manage and review student registrations</p>
             </div>
-            <div className="flex gap-2 w-full sm:w-auto">
+            <div className="flex flex-wrap gap-2 w-full sm:w-auto">
+              <label className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-gray-300 bg-white px-3 text-sm font-medium text-gray-800 hover:bg-gray-50 focus-within:ring-2 focus-within:ring-[#7A1020] ${lastYearBusy ? "pointer-events-none opacity-60" : ""}`} title="Upload last year's registrations (CSV) to mark children who took part before">
+                <History className="h-4 w-4" />
+                {lastYearBusy ? "Loading…" : lastYear?.count ? `Season ${lastYear.season} list: ${lastYear.count.toLocaleString("en-IN")}` : "Add last year's list"}
+                <input type="file" accept=".csv,text/csv" className="sr-only" onChange={importLastYear} disabled={lastYearBusy} />
+              </label>
               <Button onClick={exportToExcel} disabled={isExporting || loading} variant="default" className="gap-2 w-full sm:w-auto bg-[#7A1020] hover:bg-[#3A0710]">
                 <Download className="h-4 w-4" />
                 {isExporting ? (
@@ -435,6 +480,12 @@ export default function AdminStudents() {
               </Link>
             </div>
           </div>
+
+          {lastYearNotice && (
+            <div role="status" className={`mb-4 rounded-lg border p-3 text-sm break-words ${lastYearNotice.ok ? "border-green-200 bg-green-50 text-green-800" : "border-red-200 bg-red-50 text-red-800"}`}>
+              {lastYearNotice.text}
+            </div>
+          )}
 
           {/* Filters */}
           <Card className="mb-6 border-0 shadow-md">
@@ -612,6 +663,7 @@ export default function AdminStudents() {
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap">
                             <div className="text-sm font-medium text-gray-900">{student.full_name}</div>
+                            <PreviousBadge match={student.previous} />
                             <div className="text-sm text-gray-500">DOB: {new Date(student.date_of_birth).toLocaleDateString()}</div>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{student.phone}</td>
@@ -679,6 +731,7 @@ export default function AdminStudents() {
                         <div className="flex-1">
                           <div className="text-sm font-semibold text-[#7A1020] mb-1">{formatStudentId(student.id)}</div>
                           <div className="text-sm font-semibold text-gray-900">{student.full_name}</div>
+                          <PreviousBadge match={student.previous} />
                           <div className="text-xs text-gray-500 mt-1">DOB: {new Date(student.date_of_birth).toLocaleDateString()}</div>
                           <div className="text-xs text-gray-600 mt-1">{student.phone}</div>
                           <div className="text-xs text-gray-500 mt-1">
