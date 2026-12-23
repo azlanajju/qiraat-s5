@@ -27,8 +27,8 @@ export default function StateStats() {
       .catch((e) => setError(e.message));
   }, []);
 
-  if (error) return <div className="mb-10 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">{error}</div>;
-  if (!data) return null;
+  if (error) return <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">{error}</div>;
+  if (!data) return <Card className="border-0 shadow-lg bg-white/80 min-h-[330px]" aria-busy="true" />; // holds the place while loading
 
   const rows = [...data.states.map((s) => ({ ...s, given: true })), ...(data.notGiven ? [{ state: "Not given", count: data.notGiven, given: false }] : [])];
   const max = Math.max(1, ...rows.map((r) => r.count));
@@ -38,7 +38,7 @@ export default function StateStats() {
   };
 
   return (
-    <Card className="mb-10 border-0 shadow-lg bg-white/80 backdrop-blur-sm">
+    <Card className="border-0 shadow-lg bg-white/80 backdrop-blur-sm">
       <CardHeader className="border-b border-gray-100 pb-4">
         <CardTitle className="flex items-center gap-2 text-xl font-semibold text-gray-900">
           <MapPin className="h-5 w-5 text-[#7A1020]" /> Registrations by State
@@ -56,7 +56,7 @@ export default function StateStats() {
               <li
                 key={r.state}
                 title={`${r.state}: ${fmt(r.count)} of ${fmt(data.total)} students (${percent(r.count)})`}
-                className="grid grid-cols-[6.5rem_1fr_2.5rem_2.75rem] sm:grid-cols-[11rem_1fr_3.5rem_3.5rem] items-center gap-2 sm:gap-3 rounded px-1 py-1.5 text-sm hover:bg-gray-50"
+                className="grid grid-cols-[6.5rem_1fr_2.5rem_2.75rem] sm:grid-cols-[11rem_1fr_3.5rem_3.5rem] lg:grid-cols-[6.75rem_1fr_2rem_2.25rem] 2xl:grid-cols-[10rem_1fr_3rem_3rem] items-center gap-2 sm:gap-3 lg:gap-2 rounded px-1 py-1.5 text-sm hover:bg-gray-50"
               >
                 <span className={r.given ? "text-gray-700" : "text-gray-500"}>{r.state}</span>
                 <span className="border-l border-gray-300" aria-hidden="true">

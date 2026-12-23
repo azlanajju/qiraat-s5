@@ -253,58 +253,58 @@ export default function AdminDashboard() {
 
         <VisitorStats />
 
-        <StateStats />
+        {/* Activity Over Time */}
+        <Card className="mb-10 border-0 shadow-lg bg-white/80 backdrop-blur-sm">
+          <CardHeader className="border-b border-gray-100 pb-4">
+            <CardTitle className="text-xl font-semibold text-gray-900">Activity Over Time</CardTitle>
+            <CardDescription className="text-gray-500">30-day trend of registrations and submissions</CardDescription>
+          </CardHeader>
+          <CardContent className="pt-6">
+            <ResponsiveContainer width="100%" height={320}>
+              <LineChart data={activityChartData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                <XAxis 
+                  dataKey="date" 
+                  stroke="#6b7280"
+                  fontSize={12}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <YAxis 
+                  stroke="#6b7280"
+                  fontSize={12}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <Tooltip content={<CustomTooltip />} />
+                <Legend 
+                  wrapperStyle={{ paddingTop: "20px" }}
+                  iconType="line"
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="Registrations" 
+                  stroke={COLORS.primary} 
+                  strokeWidth={3}
+                  dot={{ fill: COLORS.primary, r: 4 }}
+                  activeDot={{ r: 6 }}
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="Submissions" 
+                  stroke={COLORS.info} 
+                  strokeWidth={3}
+                  dot={{ fill: COLORS.info, r: 4 }}
+                  activeDot={{ r: 6 }}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
 
         {/* Charts Row - Modern Styling */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-10">
-          {/* Activity Over Time */}
-          <Card className="border-0 shadow-lg bg-white/80 backdrop-blur-sm">
-            <CardHeader className="border-b border-gray-100 pb-4">
-              <CardTitle className="text-xl font-semibold text-gray-900">Activity Over Time</CardTitle>
-              <CardDescription className="text-gray-500">30-day trend of registrations and submissions</CardDescription>
-            </CardHeader>
-            <CardContent className="pt-6">
-              <ResponsiveContainer width="100%" height={250}>
-                <LineChart data={activityChartData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis 
-                    dataKey="date" 
-                    stroke="#6b7280"
-                    fontSize={12}
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <YAxis 
-                    stroke="#6b7280"
-                    fontSize={12}
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <Tooltip content={<CustomTooltip />} />
-                  <Legend 
-                    wrapperStyle={{ paddingTop: "20px" }}
-                    iconType="line"
-                  />
-                  <Line 
-                    type="monotone" 
-                    dataKey="Registrations" 
-                    stroke={COLORS.primary} 
-                    strokeWidth={3}
-                    dot={{ fill: COLORS.primary, r: 4 }}
-                    activeDot={{ r: 6 }}
-                  />
-                  <Line 
-                    type="monotone" 
-                    dataKey="Submissions" 
-                    stroke={COLORS.info} 
-                    strokeWidth={3}
-                    dot={{ fill: COLORS.info, r: 4 }}
-                    activeDot={{ r: 6 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
+          <StateStats />
 
           {/* Submission Status */}
           <Card className="border-0 shadow-lg bg-white/80 backdrop-blur-sm">
