@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { 
   Copy,
+  DatabaseBackup,
   Landmark,
   MessageCircle,
   ScrollText,
@@ -73,6 +74,12 @@ const menuItems = [
     href: "/admin/logs",
     icon: ScrollText,
     description: "Who did what, and when",
+  },
+  {
+    title: "Backup",
+    href: "/admin/backup",
+    icon: DatabaseBackup,
+    description: "Download the database",
   },
 ];
 
