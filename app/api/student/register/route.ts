@@ -1,5 +1,6 @@
 import { logActivity } from "@/lib/activity-log";
 import { ensureSourceColumns, getPool } from "@/lib/db";
+import { cleanPlace, cleanState } from "@/lib/places";
 import { cleanSrc, isHeardFrom } from "@/lib/referral";
 import { isValidDob, SEASON } from "@/lib/season";
 import { NextRequest, NextResponse } from "next/server";
@@ -57,7 +58,7 @@ export async function POST(request: NextRequest) {
           full_name, phone, date_of_birth, city, state, 
           id_card_key, id_card_url, status, src, heard_from
         ) VALUES (?, ?, ?, ?, ?, ?, ?, 'submitted', ?, ?)`,
-        [body.fullName, body.phone, body.dateOfBirth, body.city || null, body.state || null, body.idCardKey, body.idCardUrl || `s3://${process.env.AWS_S3_BUCKET_NAME}/${body.idCardKey}`, cleanSrc(body.src), isHeardFrom(body.heardFrom) ? body.heardFrom : null]
+        [body.fullName, body.phone, body.dateOfBirth, cleanPlace(body.city), cleanState(body.state), body.idCardKey, body.idCardUrl || `s3://${process.env.AWS_S3_BUCKET_NAME}/${body.idCardKey}`, cleanSrc(body.src), isHeardFrom(body.heardFrom) ? body.heardFrom : null]
       );
 
       const insertResult = result as any;

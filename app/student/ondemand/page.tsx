@@ -1,6 +1,7 @@
 "use client";
 
 import FileUpload from "@/components/FileUpload";
+import StateOptions from "@/components/StateOptions";
 import { isValidDob, SEASON } from "@/lib/season";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
@@ -783,7 +784,9 @@ export default function OnDemandRegistration() {
                       <label htmlFor="state" className="block text-xs sm:text-sm font-semibold text-[#FFFFFF] mb-1.5 sm:mb-2">
                         State
                       </label>
-                      <input {...register("state")} type="text" id="state" className="w-full px-3 sm:px-4 py-2 sm:py-2.5 md:py-3 bg-white/10 backdrop-blur-sm border border-[#C9A24D]/50 rounded-lg text-sm sm:text-base text-[#FFFFFF] placeholder-[#F3E2C7]/60 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/50 focus:border-[#D4AF37] transition-all" placeholder="State" />
+                      <select {...register("state")} id="state" defaultValue="" className="w-full px-3 sm:px-4 py-2 sm:py-2.5 md:py-3 bg-white/10 backdrop-blur-sm border border-[#C9A24D]/50 rounded-lg text-sm sm:text-base text-[#FFFFFF] focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/50 focus:border-[#D4AF37] transition-all">
+                        <StateOptions />
+                      </select>
                     </div>
                   </div>
                 </div>
