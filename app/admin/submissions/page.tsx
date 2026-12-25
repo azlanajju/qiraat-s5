@@ -2,6 +2,7 @@
 
 import AdminHeader from "@/components/admin/AdminHeader";
 import AdminSidebar from "@/components/admin/AdminSidebar";
+import LikeButton from "@/components/admin/LikeButton";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import VideoPlayer from "@/components/VideoPlayer";
@@ -398,9 +399,12 @@ export default function AdminSubmissions() {
                           <td className="px-6 py-4 whitespace-nowrap text-sm">
                             <div className="flex flex-col gap-2">
                               {submission.processing_status === "completed" && (
-                                <Button onClick={() => openVideo(submission.id, submission.full_name)} size="sm" className="bg-[#7A1020] hover:bg-[#3A0710] text-white">
-                                  View Video
-                                </Button>
+                                <div className="flex items-center gap-1">
+                                  <Button onClick={() => openVideo(submission.id, submission.full_name)} size="sm" className="flex-1 bg-[#7A1020] hover:bg-[#3A0710] text-white">
+                                    View Video
+                                  </Button>
+                                  <LikeButton submissionId={submission.id} name={submission.full_name} />
+                                </div>
                               )}
                               {submission.scores && submission.scores.totalScores > 0 && (
                                 <Button onClick={() => viewScores(submission)} size="sm" variant="outline" className="gap-1.5" disabled={loadingScores}>
@@ -489,9 +493,12 @@ export default function AdminSubmissions() {
 
                       <div className="flex flex-col gap-2 pt-2">
                         {submission.processing_status === "completed" && (
-                          <Button onClick={() => openVideo(submission.id, submission.full_name)} size="sm" className="w-full bg-[#7A1020] hover:bg-[#3A0710] text-white">
-                            View Video
-                          </Button>
+                          <div className="flex items-center gap-2">
+                            <Button onClick={() => openVideo(submission.id, submission.full_name)} size="sm" className="flex-1 bg-[#7A1020] hover:bg-[#3A0710] text-white">
+                              View Video
+                            </Button>
+                            <LikeButton submissionId={submission.id} name={submission.full_name} />
+                          </div>
                         )}
                         {submission.scores && submission.scores.totalScores > 0 && (
                           <Button onClick={() => viewScores(submission)} size="sm" variant="outline" className="w-full gap-1.5" disabled={loadingScores}>

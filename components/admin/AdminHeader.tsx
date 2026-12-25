@@ -1,16 +1,25 @@
 "use client";
 
 import Image from "next/image";
-import { Bell, Search, Settings, LogOut } from "lucide-react";
+import { clearLikes, loadLikes, useLikes } from "@/components/admin/useLikes";
+import { Heart, Search, Settings, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 
 export default function AdminHeader() {
   const router = useRouter();
+  const likeCount = useLikes().mine.size;
+
+  useEffect(() => {
+    loadLikes();
+  }, []);
 
   const handleLogout = async () => {
     try {
       await fetch("/api/admin/auth/logout", { method: "POST" });
+      clearLikes();
       router.push("/admin/login");
     } catch (err) {
       console.error("Logout error:", err);
@@ -50,10 +59,16 @@ export default function AdminHeader() {
             />
           </div>
 
-          {/* Notifications */}
-          <Button variant="ghost" size="icon" className="relative h-8 w-8 sm:h-10 sm:w-10">
-            <Bell className="h-4 w-4 sm:h-5 sm:w-5 text-gray-600" />
-            <span className="absolute right-0.5 top-0.5 sm:right-1 sm:top-1 h-1.5 w-1.5 sm:h-2 sm:w-2 rounded-full bg-red-500"></span>
+          {/* My liked videos */}
+          <Button asChild variant="ghost" size="icon" className="relative h-8 w-8 sm:h-10 sm:w-10">
+            <Link href="/admin/liked" title="My liked videos" aria-label={`My liked videos (${likeCount})`}>
+              <Heart className="h-4 w-4 sm:h-5 sm:w-5 text-gray-600" />
+              {likeCount > 0 && (
+                <span className="absolute -right-1 -top-1 sm:right-0 sm:top-0 min-w-4 h-4 px-1 rounded-full bg-red-600 text-[10px] leading-4 font-semibold text-white text-center">
+                  {likeCount > 99 ? "99+" : likeCount}
+                </span>
+              )}
+            </Link>
           </Button>
 
           {/* Settings - Hidden on mobile */}

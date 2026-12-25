@@ -1,5 +1,6 @@
 "use client";
 
+import LikeButton from "@/components/admin/LikeButton";
 import { useEffect, useRef, useState } from "react";
 
 interface VideoPlayerProps {
@@ -106,11 +107,15 @@ export default function VideoPlayer({ signedUrl, submissionId, onClose, studentN
             <div>
               <h3 className="text-lg font-semibold text-gray-900">{studentName ? `Video - ${studentName}` : "Video Player"}</h3>
             </div>
-            <button onClick={onClose} className="text-gray-500 hover:text-red-500 transition-colors p-2 rounded-lg hover:bg-gray-100" aria-label="Close">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
+            <div className="flex items-center gap-1">
+              {/* This pop-up player is only used in the admin panel. */}
+              {submissionId && <LikeButton submissionId={submissionId} name={studentName} />}
+              <button onClick={onClose} className="text-gray-500 hover:text-red-500 transition-colors p-2 rounded-lg hover:bg-gray-100" aria-label="Close">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
           </div>
 
           {/* Video Container - Fixed height */}
