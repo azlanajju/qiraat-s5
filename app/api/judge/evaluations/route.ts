@@ -1,4 +1,5 @@
 import { getPool } from "@/lib/db";
+import { byType, isScoreType } from "@/lib/scores";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
@@ -18,12 +19,11 @@ export async function GET(request: NextRequest) {
 
     try {
       // Get all unique submissions that this judge has scored with their scores
-      // Note: For judge view, we exclude phone, city, state for privacy
+      // Note: For judge view, we send only the student ID, never the name or contact details, so marking is anonymous
       const [submissionsWithScores] = (await connection.execute(
         `SELECT 
           vs.id as submission_id,
           vs.student_id,
-          s.full_name as student_name,
           vs.created_at as submitted_at,
           js.score_type,
           js.score,
@@ -45,24 +45,14 @@ export async function GET(request: NextRequest) {
           submissionMap.set(row.submission_id, {
             submission_id: row.submission_id,
             student_id: row.student_id,
-            student_name: row.student_name,
             submitted_at: row.submitted_at,
-            score_a: null,
-            score_b: null,
-            description_a: null,
-            description_b: null,
+            scores: byType(() => null as number | null),
             created_at: row.score_created_at,
           });
         }
 
         const evaluation = submissionMap.get(row.submission_id)!;
-        if (row.score_type === "A") {
-          evaluation.score_a = typeof row.score === "string" ? parseFloat(row.score) : row.score;
-          evaluation.description_a = row.description;
-        } else if (row.score_type === "B") {
-          evaluation.score_b = typeof row.score === "string" ? parseFloat(row.score) : row.score;
-          evaluation.description_b = row.description;
-        }
+        if (isScoreType(row.score_type)) evaluation.scores[row.score_type] = Number(row.score);
 
         // Update created_at to earliest score date
         if (new Date(row.score_created_at) < new Date(evaluation.created_at)) {

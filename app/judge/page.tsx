@@ -12,7 +12,6 @@ import { useEffect, useState } from "react";
 interface Submission {
   id: number;
   student_id: number;
-  full_name: string;
   original_video_key: string;
   original_video_url: string;
   created_at: string;
@@ -229,7 +228,6 @@ export default function JudgePanel() {
                       <thead className="bg-gray-50 border-b border-gray-200">
                         <tr>
                           <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Student ID</th>
-                          <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Student Name</th>
                           <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Status</th>
                           <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Submitted</th>
                           <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Actions</th>
@@ -266,9 +264,6 @@ export default function JudgePanel() {
                             <tr key={submission.id} className="hover:bg-gray-50 transition-colors">
                               <td className="px-6 py-4 whitespace-nowrap">
                                 <div className="text-sm font-semibold text-[#7A1020]">{formatStudentId(submission.student_id)}</div>
-                              </td>
-                              <td className="px-6 py-4">
-                                <div className="text-sm font-medium text-gray-900">{submission.full_name}</div>
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap">{getStatusBadge()}</td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{new Date(submission.created_at).toLocaleString()}</td>

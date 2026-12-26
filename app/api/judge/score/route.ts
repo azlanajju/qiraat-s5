@@ -1,6 +1,7 @@
 import { logActivity } from "@/lib/activity-log";
 import { getPool } from "@/lib/db";
-import { ensureScorePerType } from "@/lib/judge-scores";
+import { ensureScoreTables } from "@/lib/judge-scores";
+import { isScoreType } from "@/lib/scores";
 import { NextRequest, NextResponse } from "next/server";
 import { SESSION_ID_HEADER, SESSION_ROLE_HEADER } from "@/lib/session";
 
@@ -17,8 +18,8 @@ export async function GET(request: NextRequest) {
     }
 
     // Validate scoreType if provided
-    if (scoreType && !["A", "B"].includes(scoreType)) {
-      return NextResponse.json({ success: false, error: "scoreType must be either 'A' or 'B'" }, { status: 400 });
+    if (scoreType && !isScoreType(scoreType)) {
+      return NextResponse.json({ success: false, error: "scoreType must be 'A', 'B' or 'C'" }, { status: 400 });
     }
 
     const pool = getPool();
@@ -72,8 +73,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "submissionId, judgeId, scoreType, and score are required" }, { status: 400 });
     }
 
-    if (!["A", "B"].includes(scoreType)) {
-      return NextResponse.json({ success: false, error: "scoreType must be either 'A' or 'B'" }, { status: 400 });
+    if (!isScoreType(scoreType)) {
+      return NextResponse.json({ success: false, error: "scoreType must be 'A', 'B' or 'C'" }, { status: 400 });
     }
 
     // Only the logged-in judge can score, and only as themselves (headers set by proxy.ts).
@@ -86,7 +87,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "score must be a valid number between 0 and 10" }, { status: 400 });
     }
 
-    await ensureScorePerType();
+    await ensureScoreTables();
     const pool = getPool();
     const connection = await pool.getConnection();
 
@@ -111,7 +112,7 @@ export async function POST(request: NextRequest) {
         }, { status: 403 });
       }
 
-      // Check if score already exists for this judge, submission, AND score_type (A and B are independent)
+      // Check if score already exists for this judge, submission, AND score_type (the score types are independent)
       const [existing] = (await connection.execute(
         `SELECT * FROM judge_scores 
          WHERE submission_id = ? AND judge_id = ? AND score_type = ?`,
@@ -137,7 +138,7 @@ export async function POST(request: NextRequest) {
 
         result = updated[0];
       } else {
-        // Insert new score (A and B are completely independent)
+        // Insert new score (the score types are completely independent)
         // If database constraint fails, try to update instead (handles case where constraint doesn't include score_type)
         try {
           const [insertResult] = await connection.execute(

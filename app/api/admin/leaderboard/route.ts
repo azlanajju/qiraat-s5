@@ -1,4 +1,5 @@
 import { getPool } from "@/lib/db";
+import { byType, exactAverage, round2, SCORE_TYPES } from "@/lib/scores";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
@@ -27,76 +28,22 @@ export async function GET(request: NextRequest) {
         ORDER BY vs.created_at DESC`
       )) as any[];
 
-      // Get scores for each submission and calculate averages
-      const leaderboardEntries = await Promise.all(
-        submissions.map(async (submission: any) => {
-          const [scores] = (await connection.execute(
-            `SELECT js.*, j.full_name as judge_full_name
-             FROM judge_scores js
-             LEFT JOIN judges j ON js.judge_id = j.id
-             WHERE js.submission_id = ?
-             ORDER BY js.score_type, js.created_at DESC`,
-            [submission.submission_id]
-          )) as any[];
+      // The newest score of each type counts for a video.
+      const [allScores] = (await connection.execute(`SELECT submission_id, score_type, score FROM judge_scores ORDER BY created_at DESC, id DESC`)) as any[];
+      const newest = new Map<string, number>();
+      for (const s of allScores) {
+        const key = `${s.submission_id}-${s.score_type}`;
+        if (!newest.has(key)) newest.set(key, Number(s.score));
+      }
 
-          // Get latest scores of each type
-          const scoreA = scores.find((s: any) => s.score_type === "A");
-          const scoreB = scores.find((s: any) => s.score_type === "B");
-
-          // Calculate average - use both scores if available, otherwise use single score
-          let averageScore = null;
-          if (scoreA && scoreB) {
-            const scoreAValue = typeof scoreA.score === "string" ? parseFloat(scoreA.score) : scoreA.score;
-            const scoreBValue = typeof scoreB.score === "string" ? parseFloat(scoreB.score) : scoreB.score;
-            if (!isNaN(scoreAValue) && !isNaN(scoreBValue)) {
-              const avg = (scoreAValue + scoreBValue) / 2;
-              averageScore = avg % 1 === 0 ? avg : parseFloat(avg.toFixed(2));
-            }
-          } else if (scoreA) {
-            // If only scoreA exists, use it as average
-            const scoreAValue = typeof scoreA.score === "string" ? parseFloat(scoreA.score) : scoreA.score;
-            if (!isNaN(scoreAValue)) {
-              averageScore = scoreAValue % 1 === 0 ? scoreAValue : parseFloat(scoreAValue.toFixed(2));
-            }
-          } else if (scoreB) {
-            // If only scoreB exists, use it as average
-            const scoreBValue = typeof scoreB.score === "string" ? parseFloat(scoreB.score) : scoreB.score;
-            if (!isNaN(scoreBValue)) {
-              averageScore = scoreBValue % 1 === 0 ? scoreBValue : parseFloat(scoreBValue.toFixed(2));
-            }
-          }
-
-          // Safely convert scores to numbers
-          const scoreAValue = scoreA ? (typeof scoreA.score === "string" ? parseFloat(scoreA.score) : scoreA.score) : null;
-          const scoreBValue = scoreB ? (typeof scoreB.score === "string" ? parseFloat(scoreB.score) : scoreB.score) : null;
-
-          return {
-            submission_id: submission.submission_id,
-            student_id: submission.student_id,
-            full_name: submission.full_name,
-            phone: submission.phone,
-            city: submission.city,
-            state: submission.state,
-            date_of_birth: submission.date_of_birth,
-            submission_date: submission.submission_date,
-            scoreA: scoreAValue !== null && !isNaN(scoreAValue) ? (scoreAValue % 1 === 0 ? scoreAValue : parseFloat(scoreAValue.toFixed(2))) : null,
-            scoreB: scoreBValue !== null && !isNaN(scoreBValue) ? (scoreBValue % 1 === 0 ? scoreBValue : parseFloat(scoreBValue.toFixed(2))) : null,
-            averageScore: averageScore,
-            hasBothScores: !!(scoreA && scoreB),
-          };
+      // Ranked by the exact average; only the number shown is rounded. Equal averages: the earlier video is placed higher.
+      const sortedEntries = submissions
+        .map((submission: any) => {
+          const scores = byType((t) => newest.get(`${submission.submission_id}-${t}`) ?? null);
+          return { ...submission, scores, average: exactAverage(Object.values(scores)), complete: SCORE_TYPES.every((t) => scores[t] !== null) };
         })
-      );
-
-      // Filter out entries without scores and sort by average score (descending)
-      const sortedEntries = leaderboardEntries
-        .filter((entry) => entry.averageScore !== null)
-        .sort((a, b) => {
-          // Sort by average score descending
-          if (b.averageScore! > a.averageScore!) return 1;
-          if (b.averageScore! < a.averageScore!) return -1;
-          // If scores are equal, sort by submission date (earlier is better)
-          return new Date(a.submission_date).getTime() - new Date(b.submission_date).getTime();
-        });
+        .filter((entry: any) => entry.average !== null)
+        .sort((a: any, b: any) => b.average - a.average || new Date(a.submission_date).getTime() - new Date(b.submission_date).getTime());
 
       // Get top 50 entries
       const top50 = sortedEntries.slice(0, limit);
@@ -104,15 +51,16 @@ export async function GET(request: NextRequest) {
       // If we have exactly 50 entries, check if there are more with the same score as the 50th entry
       let rankedEntries = top50;
       if (sortedEntries.length >= limit && top50.length === limit) {
-        const scoreAt50 = top50[limit - 1].averageScore;
+        const scoreAt50 = top50[limit - 1].average;
         // Include all entries that have the same score as the 50th entry
-        const additionalEntries = sortedEntries.slice(limit).filter((entry) => entry.averageScore === scoreAt50);
+        const additionalEntries = sortedEntries.slice(limit).filter((entry: any) => entry.average === scoreAt50);
         rankedEntries = [...top50, ...additionalEntries];
       }
 
       // Assign ranks
-      const finalEntries = rankedEntries.map((entry, index) => ({
+      const finalEntries = rankedEntries.map(({ average, ...entry }: any, index: number) => ({
         ...entry,
+        averageScore: round2(average),
         rank: index + 1,
       }));
 

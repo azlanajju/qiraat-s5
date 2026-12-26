@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { formatStudentId } from "@/lib/utils";
 import { ArrowLeft, Medal, TrendingUp, Trophy } from "lucide-react";
 import Link from "next/link";
+import { SCORE_STYLE, SCORE_TYPES, type ScoreType } from "@/lib/scores";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -20,10 +21,9 @@ interface LeaderboardEntry {
   state: string;
   date_of_birth: string;
   submission_date: string;
-  scoreA: number | null;
-  scoreB: number | null;
+  scores: Record<ScoreType, number | null>;
   averageScore: number;
-  hasBothScores: boolean;
+  complete: boolean;
 }
 
 export default function AdminLeaderboard() {
@@ -147,8 +147,11 @@ export default function AdminLeaderboard() {
                         <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider">Rank</th>
                         <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider">Student ID</th>
                         <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider">Student</th>
-                        <th className="px-6 py-4 text-center text-xs font-semibold uppercase tracking-wider">Score A</th>
-                        <th className="px-6 py-4 text-center text-xs font-semibold uppercase tracking-wider">Score B</th>
+                        {SCORE_TYPES.map((t) => (
+                          <th key={t} className="px-3 py-4 text-center text-xs font-semibold uppercase tracking-wider">
+                            Score {t}
+                          </th>
+                        ))}
                         <th className="px-6 py-4 text-center text-xs font-semibold uppercase tracking-wider">Average</th>
                         <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider">Location</th>
                         <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider">Submitted</th>
@@ -170,8 +173,11 @@ export default function AdminLeaderboard() {
                             <div className="text-sm font-semibold text-gray-900">{entry.full_name}</div>
                             <div className="text-xs text-gray-500">{entry.phone}</div>
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-center">{entry.scoreA !== null ? <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold bg-blue-100 text-blue-800">{entry.scoreA}</span> : <span className="text-xs text-gray-400">-</span>}</td>
-                          <td className="px-6 py-4 whitespace-nowrap text-center">{entry.scoreB !== null ? <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold bg-purple-100 text-purple-800">{entry.scoreB}</span> : <span className="text-xs text-gray-400">-</span>}</td>
+                          {SCORE_TYPES.map((t) => (
+                            <td key={t} className="px-3 py-4 whitespace-nowrap text-center">
+                              {entry.scores[t] !== null ? <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold ${SCORE_STYLE[t].pill}`}>{entry.scores[t]}</span> : <span className="text-gray-400">-</span>}
+                            </td>
+                          ))}
                           <td className="px-6 py-4 whitespace-nowrap text-center">
                             <div className="flex items-center justify-center gap-2">
                               <span className="inline-flex items-center px-4 py-2 rounded-lg text-lg font-bold bg-[#7A1020]/10 text-[#7A1020] border-2 border-[#7A1020]/20">{entry.averageScore}</span>
@@ -204,23 +210,21 @@ export default function AdminLeaderboard() {
                         {entry.rank <= 3 && <span className="text-xs font-semibold text-gray-600">{entry.rank === 1 ? "🥇" : entry.rank === 2 ? "🥈" : "🥉"}</span>}
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-gray-100">
-                        <div>
-                          <span className="text-gray-500">Score A:</span>
-                          <span className="ml-1 text-gray-900 font-medium">{entry.scoreA !== null ? entry.scoreA : "-"}</span>
-                        </div>
-                        <div>
-                          <span className="text-gray-500">Score B:</span>
-                          <span className="ml-1 text-gray-900 font-medium">{entry.scoreB !== null ? entry.scoreB : "-"}</span>
-                        </div>
-                        <div className="col-span-2 flex items-center justify-between pt-2 border-t border-gray-100">
+                      <div className="grid grid-cols-3 gap-2 text-xs pt-2 border-t border-gray-100">
+                        {SCORE_TYPES.map((t) => (
+                          <div key={t}>
+                            <span className="text-gray-500">Score {t}:</span>
+                            <span className="ml-1 text-gray-900 font-medium">{entry.scores[t] ?? "-"}</span>
+                          </div>
+                        ))}
+                        <div className="col-span-3 flex items-center justify-between pt-2 border-t border-gray-100">
                           <span className="text-gray-500">Average:</span>
                           <span className="text-lg font-bold text-[#7A1020]">{entry.averageScore}</span>
                         </div>
-                        <div className="col-span-2 text-xs text-gray-500">
+                        <div className="col-span-3 text-xs text-gray-500">
                           {entry.city}, {entry.state}
                         </div>
-                        <div className="col-span-2 text-xs text-gray-500">Submitted: {new Date(entry.submission_date).toLocaleDateString()}</div>
+                        <div className="col-span-3 text-xs text-gray-500">Submitted: {new Date(entry.submission_date).toLocaleDateString()}</div>
                       </div>
                     </div>
                   ))}
@@ -235,7 +239,7 @@ export default function AdminLeaderboard() {
                   <div className="text-gray-600">
                     Total entries: <span className="font-semibold text-gray-900">{leaderboard.length}</span>
                   </div>
-                  <div className="text-gray-600">{leaderboard.filter((e) => e.hasBothScores).length} entries with both scores</div>
+                  <div className="text-gray-600">{leaderboard.filter((e) => e.complete).length} entries with all {SCORE_TYPES.length} scores</div>
                 </div>
               </div>
             )}

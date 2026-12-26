@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { SCORE_STYLE, SCORE_TYPES, type ScoreType } from "@/lib/scores";
 import { ArrowLeft, Plus, Edit, Trash2, X } from "lucide-react";
 
 interface Judge {
@@ -14,7 +15,7 @@ interface Judge {
   username: string;
   full_name: string;
   is_active: boolean;
-  score_type: "A" | "B" | null;
+  score_type: ScoreType | null;
   sequence_from: number | null;
   sequence_to: number | null;
   created_at: string;
@@ -35,7 +36,7 @@ export default function AdminJudges() {
     password: "",
     fullName: "",
     isActive: true,
-    scoreType: "" as "A" | "B" | "",
+    scoreType: "" as ScoreType | "",
     sequenceFrom: "",
     sequenceTo: "",
   });
@@ -285,11 +286,11 @@ export default function AdminJudges() {
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{judge.full_name}</td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           {judge.score_type ? (
-                            <span className={`px-2 py-1 text-xs font-semibold rounded-full ${judge.score_type === "A" ? "bg-blue-100 text-blue-800" : "bg-purple-100 text-purple-800"}`}>
+                            <span className={`px-2 py-1 text-xs font-semibold rounded-full ${SCORE_STYLE[judge.score_type].pill}`}>
                               Score {judge.score_type}
                             </span>
                           ) : (
-                            <span className="text-xs text-gray-400">Both A & B</span>
+                            <span className="text-xs text-gray-400">All: A, B & C</span>
                           )}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
@@ -378,11 +379,11 @@ export default function AdminJudges() {
                         <div className="text-xs text-gray-600 mt-1">@{judge.username}</div>
                         <div className="text-xs text-gray-500 mt-1">
                           {judge.score_type ? (
-                            <span className={`px-1.5 py-0.5 rounded ${judge.score_type === "A" ? "bg-blue-100 text-blue-800" : "bg-purple-100 text-purple-800"}`}>
+                            <span className={`px-1.5 py-0.5 rounded ${SCORE_STYLE[judge.score_type].pill}`}>
                               Score {judge.score_type}
                             </span>
                           ) : (
-                            <span>Both A & B</span>
+                            <span>All: A, B & C</span>
                           )}
                         </div>
                         {judge.sequence_from !== null && judge.sequence_to !== null && (
@@ -516,12 +517,15 @@ export default function AdminJudges() {
                 <label className="block text-sm font-medium text-gray-700 mb-1">Score Type</label>
                 <select
                   value={formData.scoreType}
-                  onChange={(e) => setFormData({ ...formData, scoreType: e.target.value as "A" | "B" | "" })}
+                  onChange={(e) => setFormData({ ...formData, scoreType: e.target.value as ScoreType | "" })}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#7A1020] focus:border-transparent"
                 >
-                  <option value="">Both A & B (No restriction)</option>
-                  <option value="A">Score A Only</option>
-                  <option value="B">Score B Only</option>
+                  <option value="">All: A, B &amp; C</option>
+                  {SCORE_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      Score {t} Only
+                    </option>
+                  ))}
                 </select>
                 <p className="text-xs text-gray-500 mt-1">Select the score type this judge can evaluate</p>
               </div>

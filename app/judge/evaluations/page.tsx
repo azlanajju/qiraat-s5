@@ -4,6 +4,7 @@ import JudgeHeader from "@/components/judge/JudgeHeader";
 import JudgeSidebar from "@/components/judge/JudgeSidebar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { SCORE_STYLE, typesFor, type ScoreType } from "@/lib/scores";
 import { formatStudentId } from "@/lib/utils";
 import { Award, CheckCircle2, XCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -22,11 +23,7 @@ const formatDate = (dateString: string) => {
 interface Evaluation {
   submission_id: number;
   student_id: number;
-  student_name: string;
-  score_a: number | null;
-  score_b: number | null;
-  description_a: string | null;
-  description_b: string | null;
+  scores: Record<ScoreType, number | null>;
   submitted_at: string;
   created_at: string;
 }
@@ -35,10 +32,11 @@ export default function JudgeEvaluationsPage() {
   const router = useRouter();
   const [evaluations, setEvaluations] = useState<Evaluation[]>([]);
   const [loading, setLoading] = useState(true);
-  const [judge, setJudge] = useState<{ id: number; username: string; fullName: string } | null>(null);
+  const [judge, setJudge] = useState<{ id: number; username: string; fullName: string; scoreType?: ScoreType | null } | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const myTypes = typesFor(judge?.scoreType);
 
   useEffect(() => {
     // Check authentication
@@ -86,15 +84,6 @@ export default function JudgeEvaluationsPage() {
     }
   };
 
-  const formatScore = (score: number | null | string) => {
-    if (score === null || score === undefined) return "—";
-    // Convert to number if it's a string
-    const numScore = typeof score === "string" ? parseFloat(score) : score;
-    if (isNaN(numScore)) return "—";
-    const formatted = parseFloat(numScore.toFixed(1));
-    return formatted % 1 === 0 ? formatted.toString() : formatted.toFixed(1);
-  };
-
   if (checkingAuth) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50">
@@ -140,9 +129,11 @@ export default function JudgeEvaluationsPage() {
                       <thead className="bg-gray-50 border-b border-gray-200">
                         <tr>
                           <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Student ID</th>
-                          <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Student Name</th>
-                          <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Score A</th>
-                          <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Score B</th>
+                          {myTypes.map((t) => (
+                            <th key={t} className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                              Score {t}
+                            </th>
+                          ))}
                           <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Status</th>
                           <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Evaluated</th>
                           <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Actions</th>
@@ -150,20 +141,18 @@ export default function JudgeEvaluationsPage() {
                       </thead>
                       <tbody className="bg-white divide-y divide-gray-200">
                         {evaluations.map((evaluation) => {
-                          const hasScoreA = evaluation.score_a !== null;
-                          const hasScoreB = evaluation.score_b !== null;
-                          const isComplete = hasScoreA && hasScoreB;
+                          const isComplete = myTypes.every((t) => evaluation.scores[t] !== null);
 
                           return (
                             <tr key={evaluation.submission_id} className="hover:bg-gray-50 transition-colors">
                               <td className="px-6 py-4 whitespace-nowrap">
                                 <div className="text-sm font-semibold text-[#7A1020]">{formatStudentId(evaluation.student_id)}</div>
                               </td>
-                              <td className="px-6 py-4">
-                                <div className="text-sm font-medium text-gray-900">{evaluation.student_name}</div>
-                              </td>
-                              <td className="px-6 py-4 whitespace-nowrap">{hasScoreA ? <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">{formatScore(evaluation.score_a)}</span> : <span className="text-gray-400">—</span>}</td>
-                              <td className="px-6 py-4 whitespace-nowrap">{hasScoreB ? <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">{formatScore(evaluation.score_b)}</span> : <span className="text-gray-400">—</span>}</td>
+                              {myTypes.map((t) => (
+                                <td key={t} className="px-6 py-4 whitespace-nowrap">
+                                  {evaluation.scores[t] !== null ? <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${SCORE_STYLE[t].pill}`}>{Number(evaluation.scores[t])}</span> : <span className="text-gray-400">—</span>}
+                                </td>
+                              ))}
                               <td className="px-6 py-4 whitespace-nowrap">
                                 {isComplete ? (
                                   <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700">

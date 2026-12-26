@@ -1,5 +1,7 @@
 import { currentAdmin, logActivity } from "@/lib/activity-log";
 import { getPool } from "@/lib/db";
+import { ensureScoreTables, judgeProgress } from "@/lib/judge-scores";
+import { isScoreType } from "@/lib/scores";
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcrypt";
 
@@ -37,39 +39,14 @@ export async function GET(request: NextRequest) {
             
             totalAssigned = totalResult[0]?.total || 0;
 
-            // Count how many submissions this judge has scored within their range
-            // A submission is "scored" by this judge when they have given every score they are responsible for
-            // If judge has a specific score_type, only count that type
-            if (judge.score_type) {
-              // Judge can only give one type of score (A or B)
-              const [scoredResult] = (await connection.execute(
-                `SELECT COUNT(DISTINCT js.submission_id) as scored
-                 FROM judge_scores js
-                 JOIN video_submissions vs ON js.submission_id = vs.id
-                 JOIN students s ON vs.student_id = s.id
-                 WHERE js.judge_id = ?
-                 AND js.score_type = ?
-                 AND s.id >= ? AND s.id <= ?`,
-                [judge.id, judge.score_type, judge.sequence_from, judge.sequence_to]
-              )) as any[];
-              
-              totalScored = scoredResult[0]?.scored || 0;
-            } else {
-              // Judge can give both A and B scores
-              // Count as scored only when they've given both scores for a submission
-              const [scoredResult] = (await connection.execute(
-                `SELECT COUNT(DISTINCT js.submission_id) as scored
-                 FROM judge_scores js
-                 JOIN judge_scores other ON other.submission_id = js.submission_id AND other.judge_id = js.judge_id AND other.score_type = 'B' AND js.score_type = 'A'
-                 JOIN video_submissions vs ON js.submission_id = vs.id
-                 JOIN students s ON vs.student_id = s.id
-                 WHERE js.judge_id = ?
-                 AND s.id >= ? AND s.id <= ?`,
-                [judge.id, judge.sequence_from, judge.sequence_to]
-              )) as any[];
-              
-              totalScored = scoredResult[0]?.scored || 0;
-            }
+            // Count the videos in their range where this judge has given every mark they are responsible for
+            const { given, needed } = judgeProgress(judge.score_type);
+            const [scoredResult] = (await connection.execute(
+              `SELECT COUNT(*) as scored FROM video_submissions vs
+               WHERE vs.student_id >= ? AND vs.student_id <= ? AND vs.processing_status = 'completed' AND ${given} >= ${needed}`,
+              [judge.sequence_from, judge.sequence_to, judge.id]
+            )) as any[];
+            totalScored = scoredResult[0]?.scored || 0;
           }
 
           return {
@@ -108,8 +85,8 @@ export async function POST(request: NextRequest) {
     }
 
     // Validate scoreType
-    if (scoreType && !["A", "B"].includes(scoreType)) {
-      return NextResponse.json({ success: false, error: "scoreType must be either 'A' or 'B'" }, { status: 400 });
+    if (scoreType && !isScoreType(scoreType)) {
+      return NextResponse.json({ success: false, error: "scoreType must be 'A', 'B' or 'C'" }, { status: 400 });
     }
 
     // Validate sequence range
@@ -134,6 +111,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    await ensureScoreTables();
     const pool = getPool();
     const connection = await pool.getConnection();
 
@@ -166,7 +144,7 @@ export async function POST(request: NextRequest) {
       const admin = await currentAdmin(request);
       await logActivity({
         actorType: "admin", actorId: admin?.id, actorName: admin?.name, action: "judge.create", entityType: "judge",
-        details: { username, fullName, scoreType: scoreType || "A+B", range: sequenceFrom || sequenceTo ? `S-${sequenceFrom ?? "?"} to S-${sequenceTo ?? "?"}` : "all" },
+        details: { username, fullName, scoreType: scoreType || "A+B+C", range: sequenceFrom || sequenceTo ? `S-${sequenceFrom ?? "?"} to S-${sequenceTo ?? "?"}` : "all" },
         request,
       });
 
@@ -199,8 +177,8 @@ export async function PUT(request: NextRequest) {
     }
 
     // Validate scoreType
-    if (scoreType !== undefined && scoreType !== null && !["A", "B"].includes(scoreType)) {
-      return NextResponse.json({ success: false, error: "scoreType must be either 'A' or 'B'" }, { status: 400 });
+    if (scoreType !== undefined && scoreType !== null && !isScoreType(scoreType)) {
+      return NextResponse.json({ success: false, error: "scoreType must be 'A', 'B' or 'C'" }, { status: 400 });
     }
 
     // Validate sequence range
@@ -225,6 +203,7 @@ export async function PUT(request: NextRequest) {
       }
     }
 
+    await ensureScoreTables();
     const pool = getPool();
     const connection = await pool.getConnection();
 

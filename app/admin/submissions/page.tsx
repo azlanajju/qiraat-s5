@@ -6,6 +6,7 @@ import LikeButton from "@/components/admin/LikeButton";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import VideoPlayer from "@/components/VideoPlayer";
+import { byType, exactAverage, round2, SCORE_STYLE, SCORE_TYPES, type ScoreType } from "@/lib/scores";
 import { formatStudentId } from "@/lib/utils";
 import { ArrowLeft, Award, Calendar, TrendingUp, X } from "lucide-react";
 import Link from "next/link";
@@ -19,8 +20,8 @@ interface Score {
   judge_name: string;
   judge_full_name?: string;
   judge_username?: string;
-  score_type: "A" | "B";
-  score: number;
+  score_type: ScoreType;
+  score: number | string;
   description: string | null;
   created_at: string;
   updated_at?: string;
@@ -42,11 +43,8 @@ interface Submission {
   created_at: string;
   uploaded_by_admin_name?: string | null;
   scores?: {
-    scoreA: Score | null;
-    scoreB: Score | null;
-    allScoresA?: Score[];
-    allScoresB?: Score[];
-    average: string | null;
+    all: Record<ScoreType, Score[]>; // newest first; the newest of each type counts
+    average: number | null;
     totalScores: number;
   };
 }
@@ -129,47 +127,9 @@ export default function AdminSubmissions() {
       const data = await response.json();
 
       if (data.success) {
-        // Get latest scores of each type
-        const latestScoreA = data.scores.A && data.scores.A.length > 0 ? data.scores.A[0] : null;
-        const latestScoreB = data.scores.B && data.scores.B.length > 0 ? data.scores.B[0] : null;
-
-        // Calculate average - use both scores if available, otherwise use single score
-        let averageScore = null;
-        if (latestScoreA && latestScoreB) {
-          const scoreAValue = typeof latestScoreA.score === "string" ? parseFloat(latestScoreA.score) : latestScoreA.score;
-          const scoreBValue = typeof latestScoreB.score === "string" ? parseFloat(latestScoreB.score) : latestScoreB.score;
-          if (!isNaN(scoreAValue) && !isNaN(scoreBValue)) {
-            const avg = (scoreAValue + scoreBValue) / 2;
-            averageScore = avg % 1 === 0 ? avg.toString() : avg.toFixed(2);
-          }
-        } else if (latestScoreA) {
-          const scoreAValue = typeof latestScoreA.score === "string" ? parseFloat(latestScoreA.score) : latestScoreA.score;
-          if (!isNaN(scoreAValue)) {
-            averageScore = scoreAValue % 1 === 0 ? scoreAValue.toString() : scoreAValue.toFixed(2);
-          }
-        } else if (latestScoreB) {
-          const scoreBValue = typeof latestScoreB.score === "string" ? parseFloat(latestScoreB.score) : latestScoreB.score;
-          if (!isNaN(scoreBValue)) {
-            averageScore = scoreBValue % 1 === 0 ? scoreBValue.toString() : scoreBValue.toFixed(2);
-          }
-        }
-
-        // Calculate total scores count
-        const totalScoresCount = (data.scores.A?.length || 0) + (data.scores.B?.length || 0);
-
-        // Update submission with all scores and recalculated average
-        const updatedSubmission = {
-          ...submission,
-          scores: {
-            ...submission.scores,
-            scoreA: latestScoreA || submission.scores?.scoreA || null,
-            scoreB: latestScoreB || submission.scores?.scoreB || null,
-            allScoresA: data.scores.A || [],
-            allScoresB: data.scores.B || [],
-            average: averageScore,
-            totalScores: totalScoresCount,
-          },
-        };
+        const all: Record<ScoreType, Score[]> = byType((t) => data.scores[t] ?? []);
+        const average = exactAverage(SCORE_TYPES.map((t) => all[t][0]?.score));
+        const updatedSubmission = { ...submission, scores: { all, average: average === null ? null : round2(average), totalScores: SCORE_TYPES.reduce((n, t) => n + all[t].length, 0) } };
         setSelectedScores(updatedSubmission);
       } else {
         alert(data.error || "Failed to load scores");
@@ -337,52 +297,27 @@ export default function AdminSubmissions() {
                             {submission.scores && submission.scores.totalScores > 0 ? (
                               <div className="space-y-2 min-w-[200px]">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  {submission.scores.scoreA && (
-                                    <div className="flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 rounded-lg border border-blue-200">
-                                      <span className="text-xs font-semibold text-blue-700">A:</span>
-                                      <span className="text-sm font-bold text-[#7A1020]">
-                                        {(() => {
-                                          const scoreValue = typeof submission.scores.scoreA.score === "number" ? submission.scores.scoreA.score : parseFloat(submission.scores.scoreA.score);
-                                          if (isNaN(scoreValue)) return submission.scores.scoreA.score;
-                                          return scoreValue % 1 === 0 ? scoreValue : scoreValue.toFixed(1);
-                                        })()}
-                                      </span>
+                                  {SCORE_TYPES.filter((t) => submission.scores!.all[t][0]).map((t) => (
+                                    <div key={t} title={submission.scores!.all[t][0].judge_full_name} className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${SCORE_STYLE[t].box}`}>
+                                      <span className="text-xs font-semibold text-gray-700">{t}:</span>
+                                      <span className="text-sm font-bold text-[#7A1020]">{Number(submission.scores!.all[t][0].score)}</span>
                                     </div>
-                                  )}
-                                  {submission.scores.scoreB && (
-                                    <div className="flex items-center gap-1.5 px-2.5 py-1 bg-purple-50 rounded-lg border border-purple-200">
-                                      <span className="text-xs font-semibold text-purple-700">B:</span>
-                                      <span className="text-sm font-bold text-[#7A1020]">
-                                        {(() => {
-                                          const scoreValue = typeof submission.scores.scoreB.score === "number" ? submission.scores.scoreB.score : parseFloat(submission.scores.scoreB.score);
-                                          if (isNaN(scoreValue)) return submission.scores.scoreB.score;
-                                          return scoreValue % 1 === 0 ? scoreValue : scoreValue.toFixed(1);
-                                        })()}
-                                      </span>
-                                    </div>
-                                  )}
+                                  ))}
                                 </div>
-                                {submission.scores.average && !isNaN(parseFloat(submission.scores.average)) && (
+                                {submission.scores.average !== null && (
                                   <div className="flex items-center gap-2 px-2.5 py-1.5 bg-[#7A1020]/10 rounded-lg border border-[#7A1020]/20">
                                     <TrendingUp className="h-4 w-4 text-[#7A1020]" />
                                     <span className="text-xs font-medium text-gray-700">Avg:</span>
                                     <span className="text-sm font-bold text-[#7A1020]">{submission.scores.average}</span>
                                   </div>
                                 )}
-                                {(submission.scores.scoreA?.judge_full_name || submission.scores.scoreB?.judge_full_name) && (
-                                  <div className="text-xs text-gray-500 space-y-0.5">
-                                    {submission.scores.scoreA?.judge_full_name && (
-                                      <div className="truncate" title={submission.scores.scoreA.judge_full_name}>
-                                        A: {submission.scores.scoreA.judge_full_name}
-                                      </div>
-                                    )}
-                                    {submission.scores.scoreB?.judge_full_name && (
-                                      <div className="truncate" title={submission.scores.scoreB.judge_full_name}>
-                                        B: {submission.scores.scoreB.judge_full_name}
-                                      </div>
-                                    )}
-                                  </div>
-                                )}
+                                <div className="text-xs text-gray-500 space-y-0.5">
+                                  {SCORE_TYPES.filter((t) => submission.scores!.all[t][0]?.judge_full_name).map((t) => (
+                                    <div key={t} className="truncate" title={submission.scores!.all[t][0].judge_full_name}>
+                                      {t}: {submission.scores!.all[t][0].judge_full_name}
+                                    </div>
+                                  ))}
+                                </div>
                               </div>
                             ) : (
                               <span className="text-xs text-gray-400 italic">No scores yet</span>
@@ -456,32 +391,14 @@ export default function AdminSubmissions() {
                       {submission.scores && submission.scores.totalScores > 0 && (
                         <div className="space-y-2 pt-2 border-t border-gray-100">
                           <div className="flex flex-wrap items-center gap-2">
-                            {submission.scores.scoreA && (
-                              <div className="flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 rounded-lg border border-blue-200">
-                                <span className="text-xs font-semibold text-blue-700">A:</span>
-                                <span className="text-sm font-bold text-[#7A1020]">
-                                  {(() => {
-                                    const scoreValue = typeof submission.scores.scoreA.score === "number" ? submission.scores.scoreA.score : parseFloat(submission.scores.scoreA.score);
-                                    if (isNaN(scoreValue)) return submission.scores.scoreA.score;
-                                    return scoreValue % 1 === 0 ? scoreValue : scoreValue.toFixed(1);
-                                  })()}
-                                </span>
+                            {SCORE_TYPES.filter((t) => submission.scores!.all[t][0]).map((t) => (
+                              <div key={t} title={submission.scores!.all[t][0].judge_full_name} className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${SCORE_STYLE[t].box}`}>
+                                <span className="text-xs font-semibold text-gray-700">{t}:</span>
+                                <span className="text-sm font-bold text-[#7A1020]">{Number(submission.scores!.all[t][0].score)}</span>
                               </div>
-                            )}
-                            {submission.scores.scoreB && (
-                              <div className="flex items-center gap-1.5 px-2.5 py-1 bg-purple-50 rounded-lg border border-purple-200">
-                                <span className="text-xs font-semibold text-purple-700">B:</span>
-                                <span className="text-sm font-bold text-[#7A1020]">
-                                  {(() => {
-                                    const scoreValue = typeof submission.scores.scoreB.score === "number" ? submission.scores.scoreB.score : parseFloat(submission.scores.scoreB.score);
-                                    if (isNaN(scoreValue)) return submission.scores.scoreB.score;
-                                    return scoreValue % 1 === 0 ? scoreValue : scoreValue.toFixed(1);
-                                  })()}
-                                </span>
-                              </div>
-                            )}
+                            ))}
                           </div>
-                          {submission.scores.average && !isNaN(parseFloat(submission.scores.average)) && (
+                          {submission.scores.average !== null && (
                             <div className="flex items-center gap-2 px-2.5 py-1.5 bg-[#7A1020]/10 rounded-lg border border-[#7A1020]/20">
                               <TrendingUp className="h-4 w-4 text-[#7A1020]" />
                               <span className="text-xs font-medium text-gray-700">Avg:</span>
@@ -636,90 +553,50 @@ export default function AdminSubmissions() {
 
             {/* Scores Content */}
             <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-6">
-              {/* Score A Section */}
-              <div>
-                <h4 className="text-md font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center">
-                    <span className="text-blue-700 font-bold">A</span>
-                  </div>
-                  Score A Evaluations
-                </h4>
-                {selectedScores.scores?.allScoresA && selectedScores.scores.allScoresA.length > 0 ? (
-                  <div className="space-y-3">
-                    {selectedScores.scores.allScoresA.map((score) => (
-                      <div key={score.id} className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
-                        <div className="flex items-start justify-between mb-2">
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-lg font-bold text-[#7A1020]">{Number(score.score)}</span>
-                              <span className="text-xs text-gray-500">/ 10</span>
+              {SCORE_TYPES.map((t) => (
+                <div key={t}>
+                  <h4 className="text-md font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center ${SCORE_STYLE[t].pill}`}>
+                      <span className="font-bold">{t}</span>
+                    </div>
+                    Score {t} Evaluations
+                  </h4>
+                  {selectedScores.scores && selectedScores.scores.all[t].length > 0 ? (
+                    <div className="space-y-3">
+                      {selectedScores.scores.all[t].map((score) => (
+                        <div key={score.id} className={`p-4 border rounded-lg ${SCORE_STYLE[t].box}`}>
+                          <div className="flex items-start justify-between mb-2">
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <span className="text-lg font-bold text-[#7A1020]">{Number(score.score)}</span>
+                                <span className="text-xs text-gray-500">/ 10</span>
+                              </div>
+                              <p className="text-sm text-gray-700 mt-1">
+                                Judge: <span className="font-medium">{score.judge_full_name || score.judge_name || score.judge_username || "Unknown"}</span>
+                              </p>
                             </div>
-                            <p className="text-sm text-gray-700 mt-1">
-                              Judge: <span className="font-medium">{score.judge_full_name || score.judge_name || score.judge_username || "Unknown"}</span>
-                            </p>
-                          </div>
-                          <div className="text-xs text-gray-500 text-right">
-                            <div>Created: {new Date(score.created_at).toLocaleString()}</div>
-                            {score.updated_at && score.updated_at !== score.created_at && <div>Updated: {new Date(score.updated_at).toLocaleString()}</div>}
-                          </div>
-                        </div>
-                        {score.description && (
-                          <div className="mt-3 pt-3 border-t border-blue-200">
-                            <p className="text-xs font-medium text-gray-700 mb-1">Comment:</p>
-                            <p className="text-sm text-gray-800 whitespace-pre-wrap">{score.description}</p>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="p-4 bg-gray-50 border border-gray-200 rounded-lg text-center text-gray-500 text-sm">No Score A evaluations yet</div>
-                )}
-              </div>
-
-              {/* Score B Section */}
-              <div>
-                <h4 className="text-md font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center">
-                    <span className="text-purple-700 font-bold">B</span>
-                  </div>
-                  Score B Evaluations
-                </h4>
-                {selectedScores.scores?.allScoresB && selectedScores.scores.allScoresB.length > 0 ? (
-                  <div className="space-y-3">
-                    {selectedScores.scores.allScoresB.map((score) => (
-                      <div key={score.id} className="p-4 bg-purple-50 border border-purple-200 rounded-lg">
-                        <div className="flex items-start justify-between mb-2">
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-lg font-bold text-[#7A1020]">{Number(score.score)}</span>
-                              <span className="text-xs text-gray-500">/ 10</span>
+                            <div className="text-xs text-gray-500 text-right">
+                              <div>Created: {new Date(score.created_at).toLocaleString()}</div>
+                              {score.updated_at && score.updated_at !== score.created_at && <div>Updated: {new Date(score.updated_at).toLocaleString()}</div>}
                             </div>
-                            <p className="text-sm text-gray-700 mt-1">
-                              Judge: <span className="font-medium">{score.judge_full_name || score.judge_name || score.judge_username || "Unknown"}</span>
-                            </p>
                           </div>
-                          <div className="text-xs text-gray-500 text-right">
-                            <div>Created: {new Date(score.created_at).toLocaleString()}</div>
-                            {score.updated_at && score.updated_at !== score.created_at && <div>Updated: {new Date(score.updated_at).toLocaleString()}</div>}
-                          </div>
+                          {score.description && (
+                            <div className={`mt-3 pt-3 border-t ${SCORE_STYLE[t].line}`}>
+                              <p className="text-xs font-medium text-gray-700 mb-1">Comment:</p>
+                              <p className="text-sm text-gray-800 whitespace-pre-wrap">{score.description}</p>
+                            </div>
+                          )}
                         </div>
-                        {score.description && (
-                          <div className="mt-3 pt-3 border-t border-purple-200">
-                            <p className="text-xs font-medium text-gray-700 mb-1">Comment:</p>
-                            <p className="text-sm text-gray-800 whitespace-pre-wrap">{score.description}</p>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="p-4 bg-gray-50 border border-gray-200 rounded-lg text-center text-gray-500 text-sm">No Score B evaluations yet</div>
-                )}
-              </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="p-4 bg-gray-50 border border-gray-200 rounded-lg text-center text-gray-500 text-sm">No Score {t} evaluations yet</div>
+                  )}
+                </div>
+              ))}
 
               {/* Average Score */}
-              {selectedScores.scores?.average && !isNaN(parseFloat(selectedScores.scores.average)) && (
+              {selectedScores.scores && selectedScores.scores.average !== null && (
                 <div className="p-4 bg-[#7A1020]/10 border border-[#7A1020]/20 rounded-lg">
                   <div className="flex items-center gap-2">
                     <TrendingUp className="h-5 w-5 text-[#7A1020]" />

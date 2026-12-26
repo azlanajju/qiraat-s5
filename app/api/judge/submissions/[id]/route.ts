@@ -17,15 +17,14 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
     try {
       // Get submission with student info
-      // Note: For judge view, we exclude phone, city, state for privacy
+      // Note: For judge view, we send only the student ID, never the name or contact details, so marking is anonymous
       const [submissions] = (await connection.execute(
         `SELECT 
           vs.id,
           vs.student_id,
           vs.original_video_key,
           vs.original_video_url,
-          vs.created_at,
-          s.full_name
+          vs.created_at
          FROM video_submissions vs
          INNER JOIN students s ON vs.student_id = s.id
          WHERE vs.id = ? AND vs.processing_status = 'completed'`,

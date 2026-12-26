@@ -144,7 +144,7 @@ export async function initializeDatabase(): Promise<void> {
         password_hash VARCHAR(255) NOT NULL,
         full_name VARCHAR(255) NOT NULL,
         is_active BOOLEAN DEFAULT TRUE,
-        score_type ENUM('A', 'B') DEFAULT NULL,
+        score_type ENUM('A', 'B', 'C') DEFAULT NULL,
         sequence_from INT DEFAULT NULL,
         sequence_to INT DEFAULT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -170,7 +170,7 @@ export async function initializeDatabase(): Promise<void> {
       const existingColumns = columns.map((col: any) => col.COLUMN_NAME);
 
       if (!existingColumns.includes("score_type")) {
-        await connection.execute(`ALTER TABLE judges ADD COLUMN score_type ENUM('A', 'B') DEFAULT NULL`);
+        await connection.execute(`ALTER TABLE judges ADD COLUMN score_type ENUM('A', 'B', 'C') DEFAULT NULL`);
         console.log("Added score_type column to judges table");
       }
 
@@ -213,7 +213,7 @@ export async function initializeDatabase(): Promise<void> {
         submission_id INT NOT NULL,
         judge_id INT NOT NULL,
         judge_name VARCHAR(255) NOT NULL,
-        score_type ENUM('A', 'B') NOT NULL,
+        score_type ENUM('A', 'B', 'C') NOT NULL,
         score DECIMAL(5,2) NOT NULL,
         description TEXT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

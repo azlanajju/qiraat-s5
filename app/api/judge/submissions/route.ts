@@ -1,4 +1,5 @@
 import { getPool } from "@/lib/db";
+import { judgeProgress } from "@/lib/judge-scores";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
@@ -39,32 +40,11 @@ export async function GET(request: NextRequest) {
         filterParams.push(sequenceFrom, sequenceTo);
       }
 
-      if (filter === "scored") {
-        // Submissions with both A and B scores
-        filterCondition += ` AND vs.id IN (
-          SELECT submission_id FROM judge_scores WHERE judge_id = ? AND score_type = 'A'
-        ) AND vs.id IN (
-          SELECT submission_id FROM judge_scores WHERE judge_id = ? AND score_type = 'B'
-        )`;
-        filterParams.push(parseInt(judgeId), parseInt(judgeId));
-      } else if (filter === "partial") {
-        // Submissions with only one score (A or B, but not both)
-        filterCondition += ` AND vs.id IN (
-          SELECT submission_id
-          FROM (
-            SELECT submission_id, COUNT(DISTINCT score_type) as score_count
-            FROM judge_scores
-            WHERE judge_id = ?
-            GROUP BY submission_id
-            HAVING score_count = 1
-          ) as partial_scores
-        )`;
-        filterParams.push(parseInt(judgeId));
-      } else if (filter === "pending") {
-        // Submissions with no scores from this judge
-        filterCondition += ` AND vs.id NOT IN (
-          SELECT DISTINCT submission_id FROM judge_scores WHERE judge_id = ?
-        )`;
+      // "Scored" means every mark this judge is responsible for: one, or all of them if they have no score type.
+      const { given, needed } = judgeProgress(judge.score_type);
+      const wanted: Record<string, string> = { scored: `${given} >= ${needed}`, partial: `${given} BETWEEN 1 AND ${needed - 1}`, pending: `${given} = 0` };
+      if (wanted[filter]) {
+        filterCondition += ` AND ${wanted[filter]}`;
         filterParams.push(parseInt(judgeId));
       }
       // "all" filter needs no condition beyond the judge's range
@@ -83,7 +63,7 @@ export async function GET(request: NextRequest) {
       const totalPages = Math.ceil(total / limit);
 
       // Get submissions with student info and filter, including score status
-      // Note: For judge view, we exclude phone, city, state for privacy
+      // Note: For judge view, we send only the student ID, never the name or contact details, so marking is anonymous
       const [submissions] = (await connection.execute(
         `SELECT 
           vs.id,
@@ -91,31 +71,23 @@ export async function GET(request: NextRequest) {
           vs.original_video_key,
           vs.original_video_url,
           vs.created_at,
-          s.full_name,
-          CASE
-            WHEN vs.id IN (
-              SELECT submission_id FROM judge_scores WHERE judge_id = ? AND score_type = 'A'
-            ) AND vs.id IN (
-              SELECT submission_id FROM judge_scores WHERE judge_id = ? AND score_type = 'B'
-            ) THEN 'scored'
-            WHEN vs.id IN (
-              SELECT submission_id FROM judge_scores WHERE judge_id = ?
-            ) THEN 'partial'
-            ELSE 'pending'
-          END as score_status
+          ${given} as marks_given
          FROM video_submissions vs
          INNER JOIN students s ON vs.student_id = s.id
          WHERE vs.processing_status = 'completed'
          ${filterCondition}
          ORDER BY vs.created_at DESC
          LIMIT ? OFFSET ?`,
-        [parseInt(judgeId), parseInt(judgeId), parseInt(judgeId), ...filterParams, limit, offset]
+        [parseInt(judgeId), ...filterParams, limit, offset]
       )) as any[];
 
       // Return judge info along with submissions
       return NextResponse.json({
         success: true,
-        submissions: submissions || [],
+        submissions: (submissions || []).map(({ marks_given, ...s }: any) => ({
+          ...s,
+          score_status: Number(marks_given) >= needed ? "scored" : Number(marks_given) > 0 ? "partial" : "pending",
+        })),
         judgeInfo: {
           scoreType: judge.score_type,
           sequenceFrom: judge.sequence_from,

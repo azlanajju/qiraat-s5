@@ -1,4 +1,5 @@
 import { getPool } from "@/lib/db";
+import { byType, exactAverage, round2 } from "@/lib/scores";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
@@ -77,48 +78,10 @@ export async function GET(request: NextRequest) {
             [submission.id]
           )) as any[];
 
-          // Organize scores by type (get latest of each type for display)
-          const scoreA = scores.find((s: any) => s.score_type === "A");
-          const scoreB = scores.find((s: any) => s.score_type === "B");
-          
-          // Get all scores of each type for detailed view
-          const allScoresA = scores.filter((s: any) => s.score_type === "A");
-          const allScoresB = scores.filter((s: any) => s.score_type === "B");
-          
-          // Calculate average - use both scores if available, otherwise use single score
-          let averageScore = null;
-          if (scoreA && scoreB) {
-            const scoreAValue = typeof scoreA.score === 'string' ? parseFloat(scoreA.score) : scoreA.score;
-            const scoreBValue = typeof scoreB.score === 'string' ? parseFloat(scoreB.score) : scoreB.score;
-            if (!isNaN(scoreAValue) && !isNaN(scoreBValue)) {
-              const avg = (scoreAValue + scoreBValue) / 2;
-              averageScore = avg % 1 === 0 ? avg.toString() : avg.toFixed(2);
-            }
-          } else if (scoreA) {
-            // If only scoreA exists, use it as average
-            const scoreAValue = typeof scoreA.score === 'string' ? parseFloat(scoreA.score) : scoreA.score;
-            if (!isNaN(scoreAValue)) {
-              averageScore = scoreAValue % 1 === 0 ? scoreAValue.toString() : scoreAValue.toFixed(2);
-            }
-          } else if (scoreB) {
-            // If only scoreB exists, use it as average
-            const scoreBValue = typeof scoreB.score === 'string' ? parseFloat(scoreB.score) : scoreB.score;
-            if (!isNaN(scoreBValue)) {
-              averageScore = scoreBValue % 1 === 0 ? scoreBValue.toString() : scoreBValue.toFixed(2);
-            }
-          }
-
-          return {
-            ...submission,
-            scores: {
-              scoreA: scoreA || null,
-              scoreB: scoreB || null,
-              allScoresA: allScoresA || [],
-              allScoresB: allScoresB || [],
-              average: averageScore,
-              totalScores: scores.length,
-            },
-          };
+          // Every score by type, newest first. The newest of each type counts.
+          const all = byType((t) => scores.filter((s: any) => s.score_type === t));
+          const average = exactAverage(Object.values(all).map((list) => list[0]?.score));
+          return { ...submission, scores: { all, average: average === null ? null : round2(average), totalScores: scores.length } };
         })
       );
 
