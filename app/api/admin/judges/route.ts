@@ -1,6 +1,6 @@
 import { currentAdmin, logActivity } from "@/lib/activity-log";
 import { getPool } from "@/lib/db";
-import { ensureScoreTables, judgeProgress } from "@/lib/judge-scores";
+import { ensureScoreTables, JUDGEABLE, judgeProgress } from "@/lib/judge-scores";
 import { isScoreType } from "@/lib/scores";
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcrypt";
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
                FROM video_submissions vs
                JOIN students s ON vs.student_id = s.id
                WHERE s.id >= ? AND s.id <= ?
-               AND vs.processing_status = 'completed'`,
+               AND ${JUDGEABLE}`,
               [judge.sequence_from, judge.sequence_to]
             )) as any[];
             
@@ -42,8 +42,8 @@ export async function GET(request: NextRequest) {
             // Count the videos in their range where this judge has given every mark they are responsible for
             const { given, needed } = judgeProgress(judge.score_type);
             const [scoredResult] = (await connection.execute(
-              `SELECT COUNT(*) as scored FROM video_submissions vs
-               WHERE vs.student_id >= ? AND vs.student_id <= ? AND vs.processing_status = 'completed' AND ${given} >= ${needed}`,
+              `SELECT COUNT(*) as scored FROM video_submissions vs JOIN students s ON s.id = vs.student_id
+               WHERE vs.student_id >= ? AND vs.student_id <= ? AND ${JUDGEABLE} AND ${given} >= ${needed}`,
               [judge.sequence_from, judge.sequence_to, judge.id]
             )) as any[];
             totalScored = scoredResult[0]?.scored || 0;

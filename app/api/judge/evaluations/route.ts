@@ -1,4 +1,5 @@
 import { getPool } from "@/lib/db";
+import { JUDGEABLE } from "@/lib/judge-scores";
 import { byType, isScoreType } from "@/lib/scores";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
         FROM judge_scores js
         INNER JOIN video_submissions vs ON js.submission_id = vs.id
         INNER JOIN students s ON vs.student_id = s.id
-        WHERE js.judge_id = ?
+        WHERE js.judge_id = ? AND ${JUDGEABLE}
         ORDER BY js.created_at DESC`,
         [parseInt(judgeId)]
       )) as any[];

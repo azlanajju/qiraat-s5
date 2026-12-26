@@ -1,5 +1,5 @@
 import { getPool } from "@/lib/db";
-import { judgeProgress } from "@/lib/judge-scores";
+import { JUDGEABLE, judgeProgress } from "@/lib/judge-scores";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
         `SELECT COUNT(*) as total 
          FROM video_submissions vs
          INNER JOIN students s ON vs.student_id = s.id
-         WHERE vs.processing_status = 'completed'
+         WHERE ${JUDGEABLE}
          ${filterCondition}`,
         [...filterParams]
       )) as any[];
@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
           ${given} as marks_given
          FROM video_submissions vs
          INNER JOIN students s ON vs.student_id = s.id
-         WHERE vs.processing_status = 'completed'
+         WHERE ${JUDGEABLE}
          ${filterCondition}
          ORDER BY vs.created_at DESC
          LIMIT ? OFFSET ?`,

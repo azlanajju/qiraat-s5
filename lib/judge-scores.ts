@@ -1,6 +1,9 @@
 import { getPool } from "@/lib/db";
 import { SCORE_TYPES, typesFor, type ScoreType } from "@/lib/scores";
 
+/** SQL for the videos judges may see: ready to watch, and the student (`s`) has not been rejected by an admin. */
+export const JUDGEABLE = `vs.processing_status = 'completed' AND COALESCE(s.status, '') <> 'rejected'`;
+
 let ready: Promise<void> | null = null;
 
 /**

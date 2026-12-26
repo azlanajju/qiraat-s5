@@ -1,6 +1,6 @@
 import { logActivity } from "@/lib/activity-log";
 import { getPool } from "@/lib/db";
-import { ensureScoreTables } from "@/lib/judge-scores";
+import { ensureScoreTables, JUDGEABLE } from "@/lib/judge-scores";
 import { isScoreType } from "@/lib/scores";
 import { NextRequest, NextResponse } from "next/server";
 import { SESSION_ID_HEADER, SESSION_ROLE_HEADER } from "@/lib/session";
@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
     try {
       // Get judge information including score_type restriction
       const [judges] = (await connection.execute(
-        `SELECT username, full_name, score_type FROM judges WHERE id = ?`,
+        `SELECT username, full_name, score_type, sequence_from, sequence_to FROM judges WHERE id = ?`,
         [parseInt(judgeId)]
       )) as any[];
       if (judges.length === 0) {
@@ -110,6 +110,16 @@ export async function POST(request: NextRequest) {
           success: false,
           error: `This judge can only evaluate Score ${judgeScoreType}. You are attempting to submit Score ${scoreType}.`,
         }, { status: 403 });
+      }
+
+      // A judge can only score what they can see: a ready video of a student in their range who has not been rejected.
+      const [allowed] = (await connection.execute(
+        `SELECT s.id FROM video_submissions vs INNER JOIN students s ON s.id = vs.student_id WHERE vs.id = ? AND ${JUDGEABLE}`,
+        [parseInt(submissionId)]
+      )) as any[];
+      const hasRange = judge.sequence_from !== null && judge.sequence_to !== null;
+      if (allowed.length === 0 || (hasRange && (allowed[0].id < judge.sequence_from || allowed[0].id > judge.sequence_to))) {
+        return NextResponse.json({ success: false, error: "This video is not available for you to score. Please go back to your list." }, { status: 403 });
       }
 
       // Check if score already exists for this judge, submission, AND score_type (the score types are independent)

@@ -1,5 +1,5 @@
 import { getPool } from "@/lib/db";
-import { judgeProgress } from "@/lib/judge-scores";
+import { JUDGEABLE, judgeProgress } from "@/lib/judge-scores";
 import { NextRequest, NextResponse } from "next/server";
 
 // GET: Fetch statistics for a judge
@@ -25,8 +25,8 @@ export async function GET(request: NextRequest) {
       const hasRange = judge.sequence_from !== null && judge.sequence_to !== null;
       const [rows] = (await connection.execute(
         `SELECT marks, COUNT(*) AS n FROM (
-           SELECT ${given} AS marks FROM video_submissions vs
-           WHERE vs.processing_status = 'completed' ${hasRange ? "AND vs.student_id >= ? AND vs.student_id <= ?" : ""}
+           SELECT ${given} AS marks FROM video_submissions vs INNER JOIN students s ON s.id = vs.student_id
+           WHERE ${JUDGEABLE} ${hasRange ? "AND vs.student_id >= ? AND vs.student_id <= ?" : ""}
          ) progress GROUP BY marks`,
         [parseInt(judgeId), ...(hasRange ? [judge.sequence_from, judge.sequence_to] : [])]
       )) as any[];

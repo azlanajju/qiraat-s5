@@ -1,4 +1,5 @@
 import { getPool } from "@/lib/db";
+import { JUDGEABLE } from "@/lib/judge-scores";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -27,7 +28,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           vs.created_at
          FROM video_submissions vs
          INNER JOIN students s ON vs.student_id = s.id
-         WHERE vs.id = ? AND vs.processing_status = 'completed'`,
+         WHERE vs.id = ? AND ${JUDGEABLE}`,
         [submissionId]
       )) as any[];
 

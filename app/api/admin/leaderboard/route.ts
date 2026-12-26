@@ -1,4 +1,5 @@
 import { getPool } from "@/lib/db";
+import { JUDGEABLE } from "@/lib/judge-scores";
 import { byType, exactAverage, round2, SCORE_TYPES } from "@/lib/scores";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -11,7 +12,7 @@ export async function GET(request: NextRequest) {
     const connection = await pool.getConnection();
 
     try {
-      // Get all submissions with their scores
+      // Ready videos of students who have not been rejected
       const [submissions] = (await connection.execute(
         `SELECT 
           vs.id as submission_id,
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
           s.date_of_birth
         FROM video_submissions vs
         JOIN students s ON vs.student_id = s.id
-        WHERE vs.processing_status = 'completed'
+        WHERE ${JUDGEABLE}
         ORDER BY vs.created_at DESC`
       )) as any[];
 
