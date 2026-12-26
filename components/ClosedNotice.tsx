@@ -43,14 +43,17 @@ export default function ClosedNotice({ instagram }: { instagram: React.ReactNode
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
         </button>
-        <p className="font-poster-sans text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] text-[#f3e2c7]">Registration closed</p>
+        <p className="font-poster-sans text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] text-[#f3e2c7]">Registration is now closed</p>
         <h2 id="closed-notice-title" className="font-poster-serif mt-4 text-2xl sm:text-4xl font-bold leading-snug text-white">
-          The top {SEASON.finalistCount} will be announced on <span className="poster-gold-text whitespace-nowrap">{SEASON.finalistsAnnouncedLabel}</span>
+          Top {SEASON.finalistCount} finalists to be announced on <span className="poster-gold-text whitespace-nowrap">{SEASON.finalistsAnnouncedLabel}</span>
         </h2>
-        <p className="font-poster-sans mt-4 text-base sm:text-lg text-[#f3e2c7] leading-relaxed">All {SEASON.finalistCount} will receive separate surprise gifts and prizes.</p>
-        <a href={`https://instagram.com/${SEASON.instagram}`} target="_blank" rel="noopener noreferrer" className="poster-gold-button font-poster-sans mt-7 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 sm:px-7 py-3 text-sm sm:text-base">
+        <p className="font-poster-sans mt-4 text-base sm:text-lg text-[#f3e2c7] leading-relaxed">
+          Thank you to everyone who registered. Each finalist (Top {SEASON.finalistCount}) will receive a special surprise gift and prize.
+        </p>
+        <p className="font-poster-sans mt-4 text-sm sm:text-base text-[#f3e2c7] leading-relaxed">Follow us on Instagram for the results and further updates.</p>
+        <a href={`https://instagram.com/${SEASON.instagram}`} target="_blank" rel="noopener noreferrer" className="poster-gold-button font-poster-sans mt-5 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 sm:px-7 py-3 text-sm sm:text-base">
           {instagram}
-          Follow our Instagram page
+          Follow for Updates
         </a>
       </div>
     </dialog>

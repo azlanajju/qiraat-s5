@@ -126,7 +126,7 @@ export default function Home() {
               <p className="font-poster-sans mt-4 text-sm sm:text-lg lg:text-xl font-semibold uppercase tracking-[0.12em] text-[#f3e2c7]">National Level Qur&apos;an Recitation Competition</p>
               <p className="font-poster-sans mt-4 text-sm sm:text-base text-[#f3e2c7]/80 max-w-xl mx-auto lg:mx-0 leading-relaxed">
                 {closed
-                  ? `The top ${SEASON.finalistCount} will be announced on ${SEASON.finalistsAnnouncedLabel}. Follow our Instagram page for the results.`
+                  ? `Registration is now closed. The top ${SEASON.finalistCount} finalists will be announced on ${SEASON.finalistsAnnouncedLabel}. Follow us on Instagram for the results and further updates.`
                   : "Open for both boys and girls aged 10–16. Showcase your recitation and compete for cash prizes worth over two lakh rupees."}
               </p>
 
