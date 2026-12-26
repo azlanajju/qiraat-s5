@@ -220,7 +220,7 @@ export async function initializeDatabase(): Promise<void> {
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         FOREIGN KEY (submission_id) REFERENCES video_submissions(id) ON DELETE CASCADE,
         FOREIGN KEY (judge_id) REFERENCES judges(id) ON DELETE CASCADE,
-        UNIQUE KEY unique_judge_submission (submission_id, judge_id),
+        UNIQUE KEY unique_judge_submission_type (submission_id, judge_id, score_type),
         INDEX idx_submission_id (submission_id),
         INDEX idx_judge_id (judge_id),
         INDEX idx_judge_name (judge_name),

@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
             totalAssigned = totalResult[0]?.total || 0;
 
             // Count how many submissions this judge has scored within their range
-            // A submission is considered "scored" by this judge if they have given at least one score (A or B)
+            // A submission is "scored" by this judge when they have given every score they are responsible for
             // If judge has a specific score_type, only count that type
             if (judge.score_type) {
               // Judge can only give one type of score (A or B)
@@ -56,10 +56,11 @@ export async function GET(request: NextRequest) {
               totalScored = scoredResult[0]?.scored || 0;
             } else {
               // Judge can give both A and B scores
-              // Count as scored if they've given at least one score (A or B) for a submission
+              // Count as scored only when they've given both scores for a submission
               const [scoredResult] = (await connection.execute(
                 `SELECT COUNT(DISTINCT js.submission_id) as scored
                  FROM judge_scores js
+                 JOIN judge_scores other ON other.submission_id = js.submission_id AND other.judge_id = js.judge_id AND other.score_type = 'B' AND js.score_type = 'A'
                  JOIN video_submissions vs ON js.submission_id = vs.id
                  JOIN students s ON vs.student_id = s.id
                  WHERE js.judge_id = ?

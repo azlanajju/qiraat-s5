@@ -1,5 +1,6 @@
 import { logActivity } from "@/lib/activity-log";
 import { getPool } from "@/lib/db";
+import { ensureScorePerType } from "@/lib/judge-scores";
 import { NextRequest, NextResponse } from "next/server";
 import { SESSION_ID_HEADER, SESSION_ROLE_HEADER } from "@/lib/session";
 
@@ -85,6 +86,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "score must be a valid number between 0 and 10" }, { status: 400 });
     }
 
+    await ensureScorePerType();
     const pool = getPool();
     const connection = await pool.getConnection();
 

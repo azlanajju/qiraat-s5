@@ -651,7 +651,7 @@ export default function AdminSubmissions() {
                         <div className="flex items-start justify-between mb-2">
                           <div>
                             <div className="flex items-center gap-2">
-                              <span className="text-lg font-bold text-[#7A1020]">{score.score % 1 === 0 ? score.score : score.score.toFixed(1)}</span>
+                              <span className="text-lg font-bold text-[#7A1020]">{Number(score.score)}</span>
                               <span className="text-xs text-gray-500">/ 10</span>
                             </div>
                             <p className="text-sm text-gray-700 mt-1">
@@ -692,7 +692,7 @@ export default function AdminSubmissions() {
                         <div className="flex items-start justify-between mb-2">
                           <div>
                             <div className="flex items-center gap-2">
-                              <span className="text-lg font-bold text-[#7A1020]">{score.score % 1 === 0 ? score.score : score.score.toFixed(1)}</span>
+                              <span className="text-lg font-bold text-[#7A1020]">{Number(score.score)}</span>
                               <span className="text-xs text-gray-500">/ 10</span>
                             </div>
                             <p className="text-sm text-gray-700 mt-1">

@@ -41,15 +41,15 @@ export async function GET(request: NextRequest) {
 
       if (filter === "scored") {
         // Submissions with both A and B scores
-        filterCondition = `AND vs.id IN (
+        filterCondition += ` AND vs.id IN (
           SELECT submission_id FROM judge_scores WHERE judge_id = ? AND score_type = 'A'
         ) AND vs.id IN (
           SELECT submission_id FROM judge_scores WHERE judge_id = ? AND score_type = 'B'
         )`;
-        filterParams = [parseInt(judgeId), parseInt(judgeId)];
+        filterParams.push(parseInt(judgeId), parseInt(judgeId));
       } else if (filter === "partial") {
         // Submissions with only one score (A or B, but not both)
-        filterCondition = `AND vs.id IN (
+        filterCondition += ` AND vs.id IN (
           SELECT submission_id
           FROM (
             SELECT submission_id, COUNT(DISTINCT score_type) as score_count
@@ -59,15 +59,15 @@ export async function GET(request: NextRequest) {
             HAVING score_count = 1
           ) as partial_scores
         )`;
-        filterParams = [parseInt(judgeId)];
+        filterParams.push(parseInt(judgeId));
       } else if (filter === "pending") {
         // Submissions with no scores from this judge
-        filterCondition = `AND vs.id NOT IN (
+        filterCondition += ` AND vs.id NOT IN (
           SELECT DISTINCT submission_id FROM judge_scores WHERE judge_id = ?
         )`;
-        filterParams = [parseInt(judgeId)];
+        filterParams.push(parseInt(judgeId));
       }
-      // "all" filter doesn't need additional condition, filterParams stays empty
+      // "all" filter needs no condition beyond the judge's range
 
       // Get total count with filter
       const [countResult] = (await connection.execute(
