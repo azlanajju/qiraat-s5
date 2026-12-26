@@ -1,3 +1,4 @@
+import { registrationStatus } from "@/lib/season";
 import Link from "next/link";
 import Image from "next/image";
 
@@ -28,11 +29,13 @@ export default function Footer() {
             <div className="space-y-4">
               <h3 className="text-xl font-bold poster-gold-text font-poster-serif mb-4">Quick Links</h3>
               <ul className="space-y-2">
-                <li>
-                  <Link href="/student/register" className="text-[#F3E2C7] hover:text-[#D4AF37] transition-colors text-sm">
-                    Register Now
-                  </Link>
-                </li>
+                {registrationStatus() !== "closed" && (
+                  <li>
+                    <Link href="/student/register" className="text-[#F3E2C7] hover:text-[#D4AF37] transition-colors text-sm">
+                      Register Now
+                    </Link>
+                  </li>
+                )}
                 <li>
                   <a href="#about" className="text-[#F3E2C7] hover:text-[#D4AF37] transition-colors text-sm">
                     About Competition

@@ -1,3 +1,4 @@
+import ClosedNotice from "@/components/ClosedNotice";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import PageVisitTracker from "@/components/PageVisitTracker";
@@ -86,12 +87,14 @@ export const revalidate = 60;
 export default function Home() {
   const status = registrationStatus();
   const open = status === "open";
+  const closed = status === "closed";
 
   return (
     <div className="min-h-screen islamic-pattern relative overflow-hidden">
       <PosterBackground />
       <Header />
       <PageVisitTracker page="home" />
+      {closed && <ClosedNotice instagram={<InstagramIcon className="w-6 h-6 shrink-0" />} />}
 
       {/* Hanging lanterns */}
       <div aria-hidden className="pointer-events-none absolute top-0 left-1 xl:left-[2%] z-20 w-[40px] sm:w-[56px] xl:w-[80px]">
@@ -122,7 +125,9 @@ export default function Home() {
               </h1>
               <p className="font-poster-sans mt-4 text-sm sm:text-lg lg:text-xl font-semibold uppercase tracking-[0.12em] text-[#f3e2c7]">National Level Qur&apos;an Recitation Competition</p>
               <p className="font-poster-sans mt-4 text-sm sm:text-base text-[#f3e2c7]/80 max-w-xl mx-auto lg:mx-0 leading-relaxed">
-                Open for both boys and girls aged 10–16. Showcase your recitation and compete for cash prizes worth over two lakh rupees.
+                {closed
+                  ? `The top ${SEASON.finalistCount} will be announced on ${SEASON.finalistsAnnouncedLabel}. Follow our Instagram page for the results.`
+                  : "Open for both boys and girls aged 10–16. Showcase your recitation and compete for cash prizes worth over two lakh rupees."}
               </p>
 
               <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center lg:justify-start">

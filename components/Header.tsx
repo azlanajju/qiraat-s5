@@ -15,7 +15,8 @@ const NAV = [
 export default function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const open = registrationStatus() === "open";
+  const status = registrationStatus();
+  const registerLabel = status === "open" ? "Register" : status === "closed" ? "Registration Closed" : `Registration opens ${SEASON.registrationStartShort}`;
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 10);
@@ -45,7 +46,7 @@ export default function Header() {
               </Link>
             ))}
             <Link href="/student/register" className="poster-gold-button font-poster-sans px-6 py-2 rounded-full text-sm">
-              {open ? "Register" : `Registration opens ${SEASON.registrationStartShort}`}
+              {registerLabel}
             </Link>
           </div>
 
@@ -67,7 +68,7 @@ export default function Header() {
                 </Link>
               ))}
               <Link href="/student/register" onClick={() => setIsMenuOpen(false)} className="poster-gold-button font-poster-sans mt-3 px-4 py-3 rounded-full text-center">
-                {open ? "Register" : `Registration opens ${SEASON.registrationStartShort}`}
+                {registerLabel}
               </Link>
             </div>
           </div>

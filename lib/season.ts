@@ -23,6 +23,10 @@ export const SEASON = {
   registrationEndLabel: "26th December 2026",
   registrationPeriodLabel: "10 – 26 December 2026",
 
+  // Shown in the notice on the home page once registration has closed.
+  finalistCount: 50,
+  finalistsAnnouncedLabel: "5th January 2027",
+
   // Age 10–16 on the day of the finale: already 10 (a birthday that day counts) and not yet 17.
   dobLatest: "2017-01-16", // born on or before this date
   dobEarliest: "2010-01-17", // born on or after this date
