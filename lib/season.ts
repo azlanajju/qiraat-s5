@@ -23,11 +23,10 @@ export const SEASON = {
   registrationEndLabel: "26th December 2026",
   registrationPeriodLabel: "10 – 26 December 2026",
 
-  // Age 10–16 (same rule as Season 4): must be 10 by the day before registration opens
-  // and not yet 17 on the day of the finale.
-  dobLatest: "2016-12-09", // born on or before this date
+  // Age 10–16 on the day of the finale: already 10 (a birthday that day counts) and not yet 17.
+  dobLatest: "2017-01-16", // born on or before this date
   dobEarliest: "2010-01-17", // born on or after this date
-  ageRuleText: "You must be 10 years old by December 9, 2026 and not turn 17 on or before January 16, 2027.",
+  ageRuleText: "You must be 10 years old on or before January 16, 2027 and not turn 17 on or before that day.",
 } as const;
 
 export function isValidDob(date: string): boolean {
