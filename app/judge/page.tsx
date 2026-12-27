@@ -4,6 +4,7 @@ import JudgeHeader from "@/components/judge/JudgeHeader";
 import JudgeSidebar from "@/components/judge/JudgeSidebar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { SCORE_STYLE, SCORE_TYPES, type ScoreType } from "@/lib/scores";
 import { formatStudentId } from "@/lib/utils";
 import { AlertCircle, CheckCircle2, Clock, FileText } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -15,6 +16,7 @@ interface Submission {
   original_video_key: string;
   original_video_url: string;
   created_at: string;
+  my_scores?: Partial<Record<ScoreType, number>>;
   score_status?: "scored" | "partial" | "pending";
 }
 
@@ -229,6 +231,7 @@ export default function JudgePanel() {
                         <tr>
                           <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Student ID</th>
                           <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Status</th>
+                          <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Scored</th>
                           <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Submitted</th>
                           <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Actions</th>
                         </tr>
@@ -266,6 +269,21 @@ export default function JudgePanel() {
                                 <div className="text-sm font-semibold text-[#7A1020]">{formatStudentId(submission.student_id)}</div>
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap">{getStatusBadge()}</td>
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                {SCORE_TYPES.some((t) => submission.my_scores?.[t] !== undefined) ? (
+                                  <span className="inline-flex gap-1.5">
+                                    {SCORE_TYPES.filter((t) => submission.my_scores?.[t] !== undefined).map((t) => (
+                                      <span key={t} className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-sm font-semibold tabular-nums ${SCORE_STYLE[t].pill}`} title={`Your Score ${t}`}>
+                                        <span className="text-xs font-medium">{t}</span> {submission.my_scores![t]}
+                                      </span>
+                                    ))}
+                                  </span>
+                                ) : (
+                                  <span className="text-gray-400" aria-label="Not scored yet">
+                                    —
+                                  </span>
+                                )}
+                              </td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{new Date(submission.created_at).toLocaleString()}</td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm">
                                 <Button onClick={() => router.push(`/judge/submission/${submission.id}`)} className="bg-[#7A1020] hover:bg-[#3A0710] text-white">

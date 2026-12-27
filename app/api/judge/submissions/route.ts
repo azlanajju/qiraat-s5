@@ -81,11 +81,19 @@ export async function GET(request: NextRequest) {
         [parseInt(judgeId), ...filterParams, limit, offset]
       )) as any[];
 
+      // This judge's own scores for the videos on this page, never anyone else's.
+      const myScores = new Map<number, Record<string, number>>();
+      if (submissions.length > 0) {
+        const [mine] = (await connection.query(`SELECT submission_id, score_type, score FROM judge_scores WHERE judge_id = ? AND submission_id IN (?)`, [parseInt(judgeId), submissions.map((s: any) => s.id)])) as any[];
+        for (const m of mine) myScores.set(m.submission_id, { ...myScores.get(m.submission_id), [m.score_type]: Number(m.score) });
+      }
+
       // Return judge info along with submissions
       return NextResponse.json({
         success: true,
         submissions: (submissions || []).map(({ marks_given, ...s }: any) => ({
           ...s,
+          my_scores: myScores.get(s.id) ?? {},
           score_status: Number(marks_given) >= needed ? "scored" : Number(marks_given) > 0 ? "partial" : "pending",
         })),
         judgeInfo: {

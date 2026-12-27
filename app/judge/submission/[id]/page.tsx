@@ -2,6 +2,7 @@
 
 import JudgeHeader from "@/components/judge/JudgeHeader";
 import JudgeSidebar from "@/components/judge/JudgeSidebar";
+import NextStudent from "@/components/judge/NextStudent";
 import ScoreCard, { type JudgeScore } from "@/components/judge/ScoreCard";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,7 +11,7 @@ import { byType, typesFor, type ScoreType } from "@/lib/scores";
 import { formatStudentId } from "@/lib/utils";
 import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { use, useEffect, useState } from "react";
 
 interface Submission {
   id: number;
@@ -20,23 +21,19 @@ interface Submission {
   created_at: string;
 }
 
+/** Each video gets its own fresh page (the key), so nothing typed for one student can carry over to the next. */
 export default function JudgeSubmissionPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  return <JudgeSubmission key={id} submissionId={id} />;
+}
+
+function JudgeSubmission({ submissionId }: { submissionId: string }) {
   const router = useRouter();
   const [submission, setSubmission] = useState<Submission | null>(null);
   const [judge, setJudge] = useState<{ id: number; username: string; fullName: string; scoreType?: ScoreType | null; sequenceFrom?: number | null; sequenceTo?: number | null } | null>(null);
   const [loading, setLoading] = useState(true);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [scores, setScores] = useState<Record<ScoreType, JudgeScore[]>>(byType(() => []));
-  const [submissionId, setSubmissionId] = useState<string>("");
-
-  useEffect(() => {
-    // Resolve params if it's a Promise
-    const resolveParams = async () => {
-      const resolvedParams = await Promise.resolve(params);
-      setSubmissionId(resolvedParams.id);
-    };
-    resolveParams();
-  }, [params]);
 
   useEffect(() => {
     if (!submissionId) return;
@@ -171,6 +168,7 @@ export default function JudgeSubmissionPage({ params }: { params: Promise<{ id: 
                 ))}
               </div>
             )}
+            {judge && <NextStudent submissionId={submission.id} done={typesFor(judge.scoreType).every((type) => scores[type]?.length > 0)} />}
           </div>
         </div>
       </div>

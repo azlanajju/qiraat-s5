@@ -147,9 +147,9 @@ export default function VideoPlayer({ signedUrl, submissionId, onClose, studentN
     );
   }
 
-  // Inline video player (for dedicated page)
+  // Inline player (judge page). The frame is always the same size; tall, wide and square videos fit inside it whole.
   return (
-    <div className="relative w-full h-full">
+    <div className="relative w-full h-[60vh] min-h-[280px] max-h-[520px] overflow-hidden rounded-lg bg-black">
       {loading && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-lg">
           <div className="text-white text-lg">Loading video...</div>
@@ -162,7 +162,7 @@ export default function VideoPlayer({ signedUrl, submissionId, onClose, studentN
         </div>
       )}
 
-      <video ref={videoRef} controls className="w-full h-full rounded-lg" onPlay={() => setIsPlaying(true)} onPause={() => setIsPlaying(false)}>
+      <video ref={videoRef} controls playsInline className="w-full h-full object-contain" onPlay={() => setIsPlaying(true)} onPause={() => setIsPlaying(false)}>
         Your browser does not support the video tag.
       </video>
     </div>
