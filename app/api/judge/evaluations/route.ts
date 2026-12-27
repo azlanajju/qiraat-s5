@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
         INNER JOIN video_submissions vs ON js.submission_id = vs.id
         INNER JOIN students s ON vs.student_id = s.id
         WHERE js.judge_id = ? AND ${JUDGEABLE}
-        ORDER BY js.created_at DESC`,
+        ORDER BY s.id, vs.id, js.created_at DESC`,
         [parseInt(judgeId)]
       )) as any[];
 

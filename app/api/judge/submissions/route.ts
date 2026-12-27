@@ -76,7 +76,7 @@ export async function GET(request: NextRequest) {
          INNER JOIN students s ON vs.student_id = s.id
          WHERE ${JUDGEABLE}
          ${filterCondition}
-         ORDER BY vs.created_at DESC
+         ORDER BY s.id, vs.id
          LIMIT ? OFFSET ?`,
         [parseInt(judgeId), ...filterParams, limit, offset]
       )) as any[];
